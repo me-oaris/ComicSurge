@@ -27,7 +27,7 @@ ComicSurge consists of two main components:
 
 1. Navigate to the backend directory:
    ```
-   cd comicsurge-backend
+   cd BackEnd
    ```
 
 2. Install the required Python packages:
@@ -44,7 +44,7 @@ ComicSurge consists of two main components:
 
 1. Navigate to the frontend directory:
    ```
-   cd comicsurge-frontend
+   cd FrontEnd
    ```
 
 2. Install the required npm packages:
@@ -73,8 +73,8 @@ ComicSurge consists of two main components:
 - `server.py`: Main FastAPI server implementation
 - `scraper.py`: Script for scraping manga data from AniList
 - `index_builder.py`: Script for building the FAISS search index
-- `manga_index.faiss`: Pre-built search index
-- `anilist_manga.json`: Manga data scraped from AniList
+
+**Note:** The `manga_index.faiss` and `anilist_manga.json` files are downloaded by the server on startup if they are not already present.
 
 ## Features
 

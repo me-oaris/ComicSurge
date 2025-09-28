@@ -4,29 +4,29 @@
 
 ### Frontend Files
 
-#### `comicsurge-frontend/src/app/page.tsx`
+#### `FrontEnd/src/app/page.tsx`
 The main page component of the application. It handles the user interface for searching manga, displaying results, and showing manga details. It includes functionality for:
 - Searching manga by title
 - Finding similar manga based on a title
 - Displaying manga details in a modal
 - Toggling adult content visibility
 
-#### `comicsurge-frontend/src/utils/mangaSearch.ts`
+#### `FrontEnd/src/utils/mangaSearch.ts`
 Provides the manga search functionality used throughout the application. It includes:
 - A `MangaSearchWorker` class that handles searching manga titles
 - The `useMangaSearch` React hook for integrating search functionality into components
 - Caching mechanisms to improve performance
 - Text normalization for better search results
 
-#### `comicsurge-frontend/src/components/MangaAutocomplete.tsx`
+#### `FrontEnd/src/components/MangaAutocomplete.tsx`
 A reusable component for manga search with autocomplete functionality. It displays suggestions as the user types and allows selecting from the suggestions.
 
-#### `comicsurge-frontend/src/components/ErrorBoundary.tsx`
+#### `FrontEnd/src/components/ErrorBoundary.tsx`
 A React error boundary component that catches JavaScript errors in child components and displays a fallback UI instead of crashing the application.
 
 ### Backend Files
 
-#### `comicsurge-backend/server.py`
+#### `BackEnd/server.py`
 The main FastAPI server implementation. It provides endpoints for:
 - `/recommend`: Get manga recommendations based on a query
 - `/similar`: Find manga similar to a specific title
@@ -34,29 +34,29 @@ The main FastAPI server implementation. It provides endpoints for:
 
 It uses a pre-built FAISS index for efficient semantic search and a sentence transformer model for computing text similarity.
 
-#### `comicsurge-backend/scraper.py`
+#### `BackEnd/scraper.py`
 A script for scraping manga data from AniList GraphQL API. It fetches manga information including titles, descriptions, cover images, and metadata.
 
-#### `comicsurge-backend/index_builder.py`
+#### `BackEnd/index_builder.py`
 A script for building the FAISS search index from manga descriptions. It encodes the descriptions using a sentence transformer model and creates a similarity search index.
 
-### `comicsurge-frontend/src/config/env.ts`
+### `FrontEnd/src/config/env.ts`
 This file exports a `config` object that contains environment-specific variables for the frontend application. It reads from `process.env` to get the values, allowing you to configure the application for different environments (development, production, etc.) without changing the code.
 
 The variables are prefixed with `NEXT_PUBLIC_` to be exposed to the browser in a Next.js application.
 
 ### Frontend Data File
 
-#### `comicsurge-frontend/anilist_manga.json` and `comicsurge-frontend/public/anilist_manga.json`
+#### `FrontEnd/anilist_manga.json` and `FrontEnd/public/anilist_manga.json`
 
 The `anilist_manga.json` file contains all the manga data used by the frontend for its search functionality. For the application to work correctly, this file must be present in two locations:
 
-1.  **`comicsurge-frontend/public/anilist_manga.json`**: The file must be in the `public` directory to be served statically. The frontend fetches this file to power the client-side search.
-2.  **`comicsurge-frontend/anilist_manga.json`**: It is recommended to also keep a copy of this file in the root of the frontend directory. This can serve as a source file that can be copied to the `public` directory as part of a build process, or for easier access and management.
+1.  **`FrontEnd/public/anilist_manga.json`**: The file must be in the `public` directory to be served statically. The frontend fetches this file to power the client-side search.
+2.  **`FrontEnd/anilist_manga.json`**: It is recommended to also keep a copy of this file in the root of the frontend directory. This can serve as a source file that can be copied to the `public` directory as part of a build process, or for easier access and management.
 
 ### Frontend Environment Variables
 
-To configure the frontend, create a `.env.local` file in the `comicsurge-frontend` directory and add the following variables:
+To configure the frontend, create a `.env.local` file in the `FrontEnd` directory and add the following variables:
 
 ```
 NEXT_PUBLIC_API_URL=localhost:3001
@@ -87,7 +87,7 @@ The backend server requires the following environment variables to be set:
 *   `INDEX_URL`: The URL to the FAISS index file (`manga_index.faiss`).
 *   `DATA_URL`: The URL to the manga data file (`anilist_manga.json`).
 
-These variables are used to download the necessary files if they are not already present in the `comicsurge-backend` directory. You can set them in your environment or create a `.env` file in the `comicsurge-backend` directory and use a library like `python-dotenv` to load them.
+These variables are used to download the necessary files if they are not already present in the `BackEnd` directory. You can set them in your environment or create a `.env` file in the `BackEnd` directory and use a library like `python-dotenv` to load them.
 
 **Example `.env` file for the backend:**
 
@@ -143,7 +143,7 @@ DATA_URL=https://example.com/anilist_manga.json
 
 1. Build the frontend for production:
    ```
-   cd comicsurge-frontend
+   cd FrontEnd
    npm run build
    ```
 
