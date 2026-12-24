@@ -161,7 +161,8 @@
       box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1),
       background-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
       color 300ms cubic-bezier(0.16, 1, 0.3, 1),
-      transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+      transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 300ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .cs-hover-light:hover {
@@ -185,7 +186,8 @@
       box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1),
       background-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
       color 280ms cubic-bezier(0.16, 1, 0.3, 1),
-      transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+      transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .cs-hover-light-sm:hover {

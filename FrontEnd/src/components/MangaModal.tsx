@@ -534,7 +534,7 @@ export default function MangaModal({
                     ))}
                   </div>
                 ) : (
-                  <HorizontalRail className="gap-3 py-3 -my-2" fadeBg="modal" ariaLabel="You Might Also Like" arrowTopClass="top-[86px] -translate-y-1/2">
+                  <HorizontalRail className="gap-3" fadeBg="modal" ariaLabel="You Might Also Like" arrowTopClass="top-[86px] -translate-y-1/2">
                     {similarItems.map((rel) => (
                       <RelatedCoverCard
                         key={rel.id}

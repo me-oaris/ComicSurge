@@ -88,7 +88,7 @@ function Shelf({
   if (visible.length === 0) return null;
 
   return (
-    <section className="space-y-5 cv-auto">
+    <section className="space-y-5">
       <div>
         <h2 className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-2.5">
           <span className="inline-block w-1.5 h-5 rounded-full bg-accent-400" />
@@ -98,7 +98,7 @@ function Shelf({
           {subtitle}
         </p>
       </div>
-      <HorizontalRail className="gap-5 py-3 -my-2" fadeBg="page" ariaLabel={title} arrowTopClass="top-[148px] -translate-y-1/2">
+      <HorizontalRail className="gap-5" fadeBg="page" ariaLabel={title} arrowTopClass="top-[148px] -translate-y-1/2">
         {visible.map((comic) => (
           <MangaCard
             key={comic.id}

@@ -20,9 +20,8 @@ export default function HorizontalRail({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const animFrameRef = useRef<number | null>(null);
-  const isPointerDownRef = useRef(false);
-  const startXRef = useRef(0);
-  const startScrollLeftRef = useRef(0);
+  const resetDragTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
   const hasDraggedRef = useRef(false);
 
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -50,19 +49,33 @@ export default function HorizontalRail({
     if (!el) return;
 
     updateEdges();
+    const rafId = requestAnimationFrame(updateEdges);
+
     const onScroll = () => updateEdges();
+    const onResize = () => updateEdges();
     el.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
 
     const ro = new ResizeObserver(() => updateEdges());
     ro.observe(el);
     if (track) ro.observe(track);
 
     return () => {
+      cancelAnimationFrame(rafId);
       cancelAnimation();
+      if (resetDragTimerRef.current) {
+        clearTimeout(resetDragTimerRef.current);
+        resetDragTimerRef.current = null;
+      }
+      if (dragCleanupRef.current) {
+        dragCleanupRef.current();
+        dragCleanupRef.current = null;
+      }
       el.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       ro.disconnect();
     };
-  }, [updateEdges, cancelAnimation]);
+  }, [updateEdges, cancelAnimation, children]);
 
   const scrollByPage = useCallback(
     (direction: -1 | 1) => {
@@ -98,35 +111,74 @@ export default function HorizontalRail({
     [cancelAnimation]
   );
 
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    cancelAnimation();
+    // Only translate Shift + vertical wheel to horizontal scroll.
+    // Normal vertical wheel NEVER calls preventDefault(), so page scroll is never trapped.
+    if (e.shiftKey && Math.abs(e.deltaY) > 0 && Math.abs(e.deltaX) === 0) {
+      const el = scrollerRef.current;
+      if (el) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    }
+  };
+
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     const el = scrollerRef.current;
     if (!el) return;
+
+    if (dragCleanupRef.current) {
+      dragCleanupRef.current();
+      dragCleanupRef.current = null;
+    }
+    if (resetDragTimerRef.current) {
+      clearTimeout(resetDragTimerRef.current);
+      resetDragTimerRef.current = null;
+    }
+
     cancelAnimation();
-    isPointerDownRef.current = true;
+    const startX = e.clientX;
+    const startScrollLeft = el.scrollLeft;
+    let dragging = false;
     hasDraggedRef.current = false;
-    startXRef.current = e.clientX;
-    startScrollLeftRef.current = el.scrollLeft;
-  };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isPointerDownRef.current) return;
-    const el = scrollerRef.current;
-    if (!el) return;
-    const dx = e.clientX - startXRef.current;
-    if (!hasDraggedRef.current && Math.abs(dx) > 6) {
-      hasDraggedRef.current = true;
-      setIsDragging(true);
-    }
-    if (hasDraggedRef.current) {
-      el.scrollLeft = startScrollLeftRef.current - dx;
-    }
-  };
+    const onWindowMouseMove = (moveEvent: MouseEvent) => {
+      const dx = moveEvent.clientX - startX;
+      if (!dragging && Math.abs(dx) > 6) {
+        dragging = true;
+        hasDraggedRef.current = true;
+        setIsDragging(true);
+      }
+      if (dragging) {
+        el.scrollLeft = startScrollLeft - dx;
+      }
+    };
 
-  const endDrag = () => {
-    if (!isPointerDownRef.current) return;
-    isPointerDownRef.current = false;
-    if (isDragging) setIsDragging(false);
+    const cleanup = () => {
+      window.removeEventListener('mousemove', onWindowMouseMove);
+      window.removeEventListener('mouseup', onWindowMouseUp);
+      dragCleanupRef.current = null;
+    };
+
+    const onWindowMouseUp = () => {
+      cleanup();
+      if (dragging) {
+        setIsDragging(false);
+        // Clear flag on next tick so only the synthetic click from this drag is suppressed
+        resetDragTimerRef.current = setTimeout(() => {
+          hasDraggedRef.current = false;
+          resetDragTimerRef.current = null;
+        }, 0);
+      } else {
+        hasDraggedRef.current = false;
+      }
+    };
+
+    dragCleanupRef.current = cleanup;
+    window.addEventListener('mousemove', onWindowMouseMove, { passive: true });
+    window.addEventListener('mouseup', onWindowMouseUp);
   };
 
   const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -134,6 +186,10 @@ export default function HorizontalRail({
       e.preventDefault();
       e.stopPropagation();
       hasDraggedRef.current = false;
+      if (resetDragTimerRef.current) {
+        clearTimeout(resetDragTimerRef.current);
+        resetDragTimerRef.current = null;
+      }
     }
   };
 
@@ -148,19 +204,21 @@ export default function HorizontalRail({
       : 'bg-gradient-to-l from-neutral-50 dark:from-neutral-950 to-transparent';
 
   return (
-    <div className="relative group/rail" role="region" aria-label={ariaLabel}>
-      {/* Scroller — scrollbar completely hidden; vertical wheel always scrolls page naturally */}
+    <div
+      className="relative group/rail -my-3"
+      onMouseEnter={updateEdges}
+      role="region"
+      aria-label={ariaLabel}
+    >
+      {/* Scroller — scrollbar completely hidden; vertical wheel & touch always scroll page naturally */}
       <div
         ref={scrollerRef}
-        onWheel={cancelAnimation}
+        onWheel={handleWheel}
         onTouchStart={cancelAnimation}
         onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={endDrag}
-        onMouseLeave={endDrag}
         onClickCapture={handleClickCapture}
         onDragStart={(e) => e.preventDefault()}
-        className={`overflow-x-auto hide-scrollbar select-none ${
+        className={`overflow-x-auto overflow-y-hidden hide-scrollbar select-none py-3 ${
           isDragging ? 'cursor-grabbing' : ''
         }`}
       >
@@ -174,7 +232,7 @@ export default function HorizontalRail({
         <>
           <div
             aria-hidden="true"
-            className={`hidden md:block pointer-events-none absolute inset-y-0 left-0 w-16 z-10 transition-opacity duration-300 ${leftFadeClass}`}
+            className={`hidden md:block pointer-events-none absolute inset-y-3 left-0 w-16 z-10 transition-opacity duration-300 ${leftFadeClass}`}
           />
           <button
             type="button"
@@ -194,7 +252,7 @@ export default function HorizontalRail({
         <>
           <div
             aria-hidden="true"
-            className={`hidden md:block pointer-events-none absolute inset-y-0 right-0 w-16 z-10 transition-opacity duration-300 ${rightFadeClass}`}
+            className={`hidden md:block pointer-events-none absolute inset-y-3 right-0 w-16 z-10 transition-opacity duration-300 ${rightFadeClass}`}
           />
           <button
             type="button"
