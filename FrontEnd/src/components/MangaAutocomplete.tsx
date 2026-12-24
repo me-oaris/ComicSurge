@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
+import { getThumbCover } from '@/lib/images';
 import type { MangaSuggestion } from '@/types/manga';
 
 interface SuggestionRowProps {
@@ -12,10 +13,10 @@ interface SuggestionRowProps {
 }
 
 function SuggestionRow({ suggestion, isActive, onMouseEnter, onClick }: SuggestionRowProps) {
-  const [imgSrc, setImgSrc] = useState(suggestion.cover || '/placeholder-comic.svg');
+  const [imgSrc, setImgSrc] = useState(getThumbCover(suggestion.cover));
 
   useEffect(() => {
-    setImgSrc(suggestion.cover || '/placeholder-comic.svg');
+    setImgSrc(getThumbCover(suggestion.cover));
   }, [suggestion.cover]);
 
   return (
@@ -39,8 +40,9 @@ function SuggestionRow({ suggestion, isActive, onMouseEnter, onClick }: Suggesti
           src={imgSrc}
           alt={suggestion.title}
           fill
+          quality={85}
           className="object-cover"
-          sizes="40px"
+          sizes="64px"
           onError={() => setImgSrc('/placeholder-comic.svg')}
         />
       </div>

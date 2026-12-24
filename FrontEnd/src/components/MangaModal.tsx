@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { api } from '@/lib/api';
+import { getHighResCover } from '@/lib/images';
 import type { Comic, ComicDetail, LibraryEntry, ReadingStatus } from '@/types/manga';
 
 interface MangaModalProps {
@@ -55,7 +56,7 @@ export default function MangaModal({
       setDetail(null);
       return;
     }
-    setCoverSrc(comic.coverLarge || comic.cover || '/placeholder-comic.svg');
+    setCoverSrc(getHighResCover(comic.coverLarge, comic.cover));
 
     const controller = new AbortController();
     setDetailLoading(true);
@@ -63,9 +64,7 @@ export default function MangaModal({
       .mangaDetail(comic.id, showAdult, controller.signal)
       .then((res) => {
         setDetail(res);
-        if (res.coverLarge || res.cover) {
-          setCoverSrc(res.coverLarge || res.cover);
-        }
+        setCoverSrc(getHighResCover(res.coverLarge, res.cover));
       })
       .catch(() => {
         // Keep base comic data if detail endpoint fails
@@ -126,6 +125,7 @@ export default function MangaModal({
                 src={active.bannerImage}
                 alt=""
                 fill
+                quality={90}
                 className="object-cover opacity-55"
                 sizes="100vw"
               />
@@ -144,8 +144,9 @@ export default function MangaModal({
                     src={coverSrc}
                     alt={`Cover for ${active.title}`}
                     fill
+                    quality={95}
                     className="object-cover"
-                    sizes="208px"
+                    sizes="(max-width: 768px) 240px, 320px"
                     onError={() => setCoverSrc('/placeholder-comic.svg')}
                   />
                   {(isBase || matchScore != null) && (
@@ -436,11 +437,12 @@ export default function MangaModal({
                       >
                         <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 group-hover:border-accent-400 transition-colors">
                           <Image
-                            src={rel.cover || '/placeholder-comic.svg'}
+                            src={getHighResCover(rel.coverLarge, rel.cover)}
                             alt={rel.title}
                             fill
+                            quality={85}
                             className="object-cover"
-                            sizes="128px"
+                            sizes="160px"
                           />
                           {rel.matchScore != null && (
                             <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-accent-400 text-neutral-950">

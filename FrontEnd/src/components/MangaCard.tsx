@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { getHighResCover } from '@/lib/images';
 import type { Comic } from '@/types/manga';
 
 interface MangaCardProps {
@@ -42,11 +43,14 @@ export default function MangaCard({
   showMatchBadge = true,
   compact = false,
 }: MangaCardProps) {
-  const [imgSrc, setImgSrc] = useState(comic.cover || '/placeholder-comic.svg');
+  const preferredCover = getHighResCover(comic.coverLarge, comic.cover);
+  const [imgSrc, setImgSrc] = useState(preferredCover);
+  const [triedFallback, setTriedFallback] = useState(false);
 
   useEffect(() => {
-    setImgSrc(comic.cover || '/placeholder-comic.svg');
-  }, [comic.cover]);
+    setImgSrc(getHighResCover(comic.coverLarge, comic.cover));
+    setTriedFallback(false);
+  }, [comic.coverLarge, comic.cover]);
 
   const matchVal = comic.matchScore ?? (showMatchBadge ? comic.score : null);
   const statusKey = (comic.status || '').toUpperCase();
@@ -76,10 +80,14 @@ export default function MangaCard({
           src={imgSrc}
           alt={`Cover for ${comic.title}`}
           fill
+          quality={90}
           className="object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
-          sizes={compact ? '178px' : '(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 220px'}
+          sizes={compact ? '(max-width: 640px) 180px, 220px' : '(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 280px'}
           onError={() => {
-            if (imgSrc !== '/placeholder-comic.svg') {
+            if (!triedFallback && comic.cover && comic.cover !== imgSrc) {
+              setTriedFallback(true);
+              setImgSrc(comic.cover);
+            } else if (imgSrc !== '/placeholder-comic.svg') {
               setImgSrc('/placeholder-comic.svg');
             }
           }}

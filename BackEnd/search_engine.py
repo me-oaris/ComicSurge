@@ -607,7 +607,7 @@ class MangaSearchEngine:
             "popularity": entry["popularity"],
             "favourites": entry["favourites"],
             "url": entry["url"],
-            "cover": entry["cover_medium"] or entry["cover_large"],
+            "cover": entry["cover_large"] or entry["cover_medium"],
             "coverLarge": entry["cover_large"] or entry["cover_medium"],
             "bannerImage": entry["banner_image"],
             "color": entry["color"],
@@ -1270,7 +1270,7 @@ class MangaSearchEngine:
             suggestions.append({
                 "id": entry["id"],
                 "title": entry["title"],
-                "cover": entry["cover_medium"] or entry["cover_large"],
+                "cover": entry["cover_large"] or entry["cover_medium"],
                 "year": entry["year"],
                 "score": entry["average_score"],
                 "format": entry["format"],

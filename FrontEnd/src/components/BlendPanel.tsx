@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import MangaAutocomplete from '@/components/MangaAutocomplete';
+import { getThumbCover } from '@/lib/images';
 import { useMangaSearch } from '@/utils/mangaSearch';
 import type { MangaSuggestion } from '@/types/manga';
 
@@ -32,7 +33,7 @@ function SeedChip({
   tone: 'pos' | 'neg';
   onRemove: () => void;
 }) {
-  const [src, setSrc] = useState(item.cover || '/placeholder-comic.svg');
+  const [src, setSrc] = useState(getThumbCover(item.cover));
   return (
     <span
       className={`inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full text-xs font-semibold border ${
@@ -42,7 +43,7 @@ function SeedChip({
       }`}
     >
       <span className="relative w-5 h-5 rounded-full overflow-hidden flex-shrink-0 bg-neutral-200 dark:bg-neutral-800">
-        <Image src={src} alt="" fill className="object-cover" sizes="20px" onError={() => setSrc('/placeholder-comic.svg')} />
+        <Image src={src} alt="" fill quality={85} className="object-cover" sizes="40px" onError={() => setSrc('/placeholder-comic.svg')} />
       </span>
       <span className="max-w-[140px] truncate">{item.title}</span>
       <button
