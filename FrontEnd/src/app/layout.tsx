@@ -79,6 +79,13 @@ const themeInitScript = `
     var saved = localStorage.getItem('comicsurge-theme');
     var isDark = saved ? saved === 'dark' : true;
     document.documentElement.classList.toggle('dark', isDark);
+
+    var params = new URLSearchParams(window.location.search);
+    var hasUrlIntent = params.has('q') || params.has('mode') || params.has('title') || params.has('id');
+    var onboarded = localStorage.getItem('comicsurge-onboarded-v5');
+    if (!onboarded && !hasUrlIntent) {
+      document.documentElement.classList.add('cs-onboarding-pending');
+    }
   } catch (e) {
     document.documentElement.classList.add('dark');
   }

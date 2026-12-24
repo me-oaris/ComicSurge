@@ -6,6 +6,7 @@ import BlendPanel from '@/components/BlendPanel';
 import DiscoverSection from '@/components/DiscoverSection';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import FilterBar from '@/components/FilterBar';
+import GuideModal, { type GuideTab } from '@/components/GuideModal';
 import Header from '@/components/Header';
 import LibraryView from '@/components/LibraryView';
 import MangaAutocomplete from '@/components/MangaAutocomplete';
@@ -114,10 +115,13 @@ function ComicSurgeApp() {
   const [selectedComic, setSelectedComic] = useState<Comic | null>(null);
   const [showModal, setShowModal] = useState(false);
 
-  // Onboarding & search focus state
+  // Onboarding, guide & search focus state
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [guideTab, setGuideTab] = useState<GuideTab>('formats');
   const [searchActive, setSearchActive] = useState(false);
   const [tailoredLabel, setTailoredLabel] = useState<string | null>(null);
+  const hasAutoOpenedRef = useRef(false);
   const searchAreaRef = useRef<HTMLElement>(null);
   const searchTextareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -599,30 +603,83 @@ function ComicSurgeApp() {
 
   // Auto-open onboarding once for first-time visitors (unless they landed on a shared search/mode URL)
   useEffect(() => {
+    if (hasAutoOpenedRef.current) return;
+    hasAutoOpenedRef.current = true;
+
     const hasUrlIntent =
       Boolean(searchParams.get('q')) ||
       Boolean(searchParams.get('mode')) ||
       Boolean(searchParams.get('title')) ||
       Boolean(searchParams.get('id'));
-    if (hasUrlIntent) return;
+    if (hasUrlIntent) {
+      document.documentElement.classList.remove('cs-onboarding-pending');
+      return;
+    }
     try {
-      const done = localStorage.getItem('comicsurge-onboarded-v4');
+      const done = localStorage.getItem('comicsurge-onboarded-v5');
       if (!done) {
-        const timer = setTimeout(() => setShowOnboarding(true), 250);
-        return () => clearTimeout(timer);
+        setShowOnboarding(true);
+      } else {
+        document.documentElement.classList.remove('cs-onboarding-pending');
       }
     } catch {
-      // Ignore storage errors
+      document.documentElement.classList.remove('cs-onboarding-pending');
     }
   }, [searchParams]);
 
   const markOnboarded = useCallback(() => {
+    document.documentElement.classList.remove('cs-onboarding-pending');
     try {
-      localStorage.setItem('comicsurge-onboarded-v4', '1');
+      localStorage.setItem('comicsurge-onboarded-v5', '1');
     } catch {
       // Ignore storage errors
     }
   }, []);
+
+  const handleOpenGuide = useCallback((tab: GuideTab = 'formats') => {
+    setGuideTab(tab);
+    setShowGuide(true);
+  }, []);
+
+  const handleBrowseFormatFromGuide = useCallback(
+    (origin: string, starterQuery: string) => {
+      setShowGuide(false);
+      const nextFilters: SearchFilters = {
+        ...DEFAULT_FILTERS,
+        showAdult: filters.showAdult,
+        origin,
+        minAnilistScore: 75,
+      };
+      setTailoredLabel(`${origin} Starter Picks`);
+      setMode('search');
+      setQuery(starterQuery);
+      setFilters(nextFilters);
+      syncUrl('search', starterQuery, similarTitle, similarId, nextFilters);
+      executeSearch(starterQuery, nextFilters, 0, false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [executeSearch, filters.showAdult, similarId, similarTitle, syncUrl]
+  );
+
+  const handleBrowseGenreFromGuide = useCallback(
+    (genre: string, searchQuery: string) => {
+      setShowGuide(false);
+      const nextFilters: SearchFilters = {
+        ...DEFAULT_FILTERS,
+        showAdult: filters.showAdult,
+        genres: [genre],
+        minAnilistScore: 75,
+      };
+      setTailoredLabel(`${genre} Picks`);
+      setMode('search');
+      setQuery(searchQuery);
+      setFilters(nextFilters);
+      syncUrl('search', searchQuery, similarTitle, similarId, nextFilters);
+      executeSearch(searchQuery, nextFilters, 0, false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [executeSearch, filters.showAdult, similarId, similarTitle, syncUrl]
+  );
 
   const handleOnboardingClose = useCallback(() => {
     markOnboarded();
@@ -654,7 +711,8 @@ function ComicSurgeApp() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">
+      <>
+      <div className="cs-main-shell min-h-screen bg-neutral-50 dark:bg-neutral-950">
         <Header
           mode={mode}
           onModeChange={(nextMode) => {
@@ -667,6 +725,7 @@ function ComicSurgeApp() {
             handleLogoClick();
           }}
           onOpenOnboarding={() => setShowOnboarding(true)}
+          onOpenGuide={() => handleOpenGuide('formats')}
           onSurpriseMe={handleSurpriseMe}
           surpriseLoading={surpriseLoading}
           isDark={isDark}
@@ -690,6 +749,16 @@ function ComicSurgeApp() {
                   </h1>
                   <p className="text-sm sm:text-base text-neutral-500 dark:text-neutral-400 max-w-lg mx-auto leading-relaxed">
                     Search 115,000+ manga, manhwa &amp; manhua by vibe, favorite title, or mood.
+                  </p>
+                  <p className="text-xs sm:text-[13px] text-neutral-500 dark:text-neutral-400 pt-0.5">
+                    New to comics?{' '}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenGuide('formats')}
+                      className="font-semibold text-accent-700 dark:text-accent-400 hover:underline"
+                    >
+                      Learn Manga vs. Manhwa vs. Manhua &amp; Genres →
+                    </button>
                   </p>
                 </div>
               )}
@@ -860,6 +929,7 @@ function ComicSurgeApp() {
                     availableGenres={filterOptions?.genres}
                     onChange={handleFiltersChange}
                     onReset={handleResetFilters}
+                    onOpenGuide={handleOpenGuide}
                   />
                 </div>
               )}
@@ -1050,15 +1120,24 @@ function ComicSurgeApp() {
           showAdult={filters.showAdult}
           isBase={Boolean(mode === 'similar' && selectedComic && baseComic && selectedComic.id === baseComic.id)}
         />
-
-        <OnboardingModal
-          isOpen={showOnboarding}
-          showAdult={filters.showAdult}
-          onClose={handleOnboardingClose}
-          onComplete={handleOnboardingComplete}
-          onChooseSimilar={handleOnboardingChooseSimilar}
-        />
       </div>
+
+      <OnboardingModal
+        isOpen={showOnboarding}
+        showAdult={filters.showAdult}
+        onClose={handleOnboardingClose}
+        onComplete={handleOnboardingComplete}
+        onChooseSimilar={handleOnboardingChooseSimilar}
+      />
+
+      <GuideModal
+        isOpen={showGuide}
+        initialTab={guideTab}
+        onClose={() => setShowGuide(false)}
+        onBrowseFormat={handleBrowseFormatFromGuide}
+        onBrowseGenre={handleBrowseGenreFromGuide}
+      />
+      </>
     </ErrorBoundary>
   );
 }
@@ -1067,7 +1146,7 @@ export default function Home() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 text-neutral-500">
+        <div className="cs-main-shell min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 text-neutral-500">
           Loading ComicSurge...
         </div>
       }

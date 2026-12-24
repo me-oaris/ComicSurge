@@ -25,6 +25,7 @@ interface OnboardingModalProps {
 interface VibeOption {
   id: string;
   title: string;
+  genreTags: string;
   subtitle: string;
   genres: string[];
   terms: string;
@@ -93,60 +94,86 @@ const VIBE_OPTIONS: VibeOption[] = [
   {
     id: 'epic-fantasy',
     title: 'Action & Epic Fantasy',
-    subtitle: 'Big battles, rich worlds, quests',
+    genreTags: 'Action · Fantasy',
+    subtitle: 'Big battles, magic systems, and heroes exploring huge worlds.',
     genres: ['Action', 'Fantasy'],
     terms: 'epic action fantasy adventure battles',
   },
   {
     id: 'cozy',
     title: 'Cozy & Heartwarming',
-    subtitle: 'Calm, comforting stories to unwind',
+    genreTags: 'Slice of Life',
+    subtitle: 'Everyday life, friendships, and calm feel-good stories with zero stress.',
     genres: ['Slice of Life'],
     terms: 'wholesome heartwarming slice of life comforting characters',
   },
   {
     id: 'romcom',
     title: 'Romance & Comedy',
-    subtitle: 'Chemistry, banter, and laughs',
+    genreTags: 'Romance · Comedy',
+    subtitle: 'Heart-fluttering bonds, witty banter, and laugh-out-loud chemistry.',
     genres: ['Romance', 'Comedy'],
     terms: 'romance comedy chemistry sweet banter',
   },
   {
     id: 'dark-psych',
     title: 'Dark & Psychological',
-    subtitle: 'Mind games, twists, high stakes',
+    genreTags: 'Psychological · Thriller',
+    subtitle: 'Mind games, clever twists, survival stakes, and moral gray areas.',
     genres: ['Psychological'],
     terms: 'dark psychological thriller mystery twists',
   },
   {
     id: 'scifi',
     title: 'Sci-Fi & New Worlds',
-    subtitle: 'Cyberpunk, space, and big ideas',
+    genreTags: 'Sci-Fi · Adventure',
+    subtitle: 'Futuristic cities, cyberpunk tech, space travel, and big mysteries.',
     genres: ['Sci-Fi'],
     terms: 'sci-fi future cyberpunk exploration adventure',
   },
   {
     id: 'progression',
     title: 'Leveling & Progression',
-    subtitle: 'Dungeons, systems, zero to hero',
+    genreTags: 'Action · Progression',
+    subtitle: 'Video-game-style dungeons, rank-ups, and underdogs climbing to the top.',
     genres: ['Action'],
     terms: 'dungeon leveling system overpowered progression growth',
   },
 ];
 
 const ORIGIN_CHOICES = [
-  { value: 'All', label: 'Any style' },
-  { value: 'Manga', label: 'Manga' },
-  { value: 'Manhwa', label: 'Manhwa' },
-  { value: 'Manhua', label: 'Manhua' },
+  {
+    value: 'All',
+    label: 'Any style',
+    meta: 'Mix all formats',
+    desc: 'Show the best match regardless of country or art style.',
+  },
+  {
+    value: 'Manga',
+    label: 'Manga',
+    meta: 'Japan · B&W · Right-to-left',
+    desc: 'Classic Japanese ink comics spanning every genre and tone.',
+  },
+  {
+    value: 'Manhwa',
+    label: 'Manhwa',
+    meta: 'Korea · Full color · Scroll',
+    desc: 'Vibrant vertical webtoons built for phones — great for beginners.',
+  },
+  {
+    value: 'Manhua',
+    label: 'Manhua',
+    meta: 'China · Full color · Scroll',
+    desc: 'Martial arts, mythology, cultivation, and epic power-ups.',
+  },
 ];
 
 type LengthChoice = 'any' | 'short' | 'long';
 
-const LENGTH_CHOICES: Array<{ value: LengthChoice; label: string }> = [
-  { value: 'any', label: 'Any length' },
-  { value: 'short', label: 'Short & Finished' },
-  { value: 'long', label: 'Long Epic' },
+const LENGTH_CHOICES: Array<{ value: LengthChoice; label: string; desc: string }> = [
+  { value: 'any', label: 'Any length', desc: 'No chapter limit' },
+  { value: 'short', label: 'Short & Finished', desc: 'Under 100 ch · complete story' },
+  { value: 'long', label: 'Long Epic', desc: '150+ ch · big world to sink into' },
 ];
 
 function WordRevealHeadline({ words }: { words: HeadlineWord[] }) {
@@ -183,37 +210,63 @@ export default function OnboardingModal({
   const [selectedVibes, setSelectedVibes] = useState<string[]>([]);
   const [origin, setOrigin] = useState('All');
   const [length, setLength] = useState<LengthChoice>('any');
-  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const graceExit = useCallback(
-    (fn: () => void) => {
-      if (closing) return;
-      setClosing(true);
-      exitTimerRef.current = setTimeout(() => {
-        setClosing(false);
-        fn();
-      }, 220);
-    },
-    [closing]
-  );
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const graceExit = useCallback((fn: () => void) => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    exitTimerRef.current = setTimeout(() => {
+      exitTimerRef.current = null;
+      closingRef.current = false;
+      setClosing(false);
+      fn();
+    }, 180);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
-    setStep(1);
+
+    if (exitTimerRef.current) {
+      clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+    closingRef.current = false;
     setClosing(false);
+    setStep(1);
+    setSelectedVibes([]);
+    setOrigin('All');
+    setLength('any');
+
+    // Reveal main shell underneath this opaque overlay so exit fades smoothly
+    document.documentElement.classList.remove('cs-onboarding-pending');
+
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') graceExit(onClose);
+      if (e.key === 'Escape') {
+        graceExit(() => onCloseRef.current());
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
-      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+      if (exitTimerRef.current) {
+        clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = null;
+      }
+      closingRef.current = false;
     };
-  }, [isOpen, onClose, graceExit]);
+  }, [isOpen, graceExit]);
 
   if (!isOpen) return null;
 
@@ -260,7 +313,7 @@ export default function OnboardingModal({
   };
 
   const stepSubtext: Record<ExperienceLevel, string> = {
-    new: "We'll skip the overwhelm and start you with acclaimed stories that hook quickly.",
+    new: "We'll skip the overwhelm and start you with acclaimed stories that hook quickly — and explain styles and genres along the way.",
     casual: "Pick a mood or two and we'll surface great next reads from 115,000+ titles.",
     veteran: 'Dial in your preferences, or jump straight to matching a title you already love.',
   };
@@ -294,7 +347,7 @@ export default function OnboardingModal({
 
         <button
           type="button"
-          onClick={() => graceExit(onClose)}
+          onClick={() => graceExit(() => onCloseRef.current())}
           className="px-3 py-1.5 rounded-lg text-[13px] font-medium text-neutral-500 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition-colors"
         >
           Skip
@@ -308,9 +361,7 @@ export default function OnboardingModal({
           {step === 1 && (
             <div className="space-y-8">
               <div className="space-y-2.5">
-                <p
-                  className="animate-fade-up text-xs font-semibold uppercase tracking-[0.14em] text-neutral-400 dark:text-neutral-500"
-                >
+                <p className="animate-fade-up text-xs font-semibold uppercase tracking-[0.14em] text-neutral-400 dark:text-neutral-500">
                   Getting started
                 </p>
                 <WordRevealHeadline words={STEP_HEADLINES[1]} />
@@ -398,7 +449,7 @@ export default function OnboardingModal({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => graceExit(onClose)}
+                    onClick={() => graceExit(() => onCloseRef.current())}
                     className="px-5 py-3.5 rounded-full text-sm font-medium text-neutral-500 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white transition-colors"
                   >
                     No thanks, let me browse
@@ -409,7 +460,7 @@ export default function OnboardingModal({
               {experience === 'veteran' && (
                 <button
                   type="button"
-                  onClick={() => graceExit(onClose)}
+                  onClick={() => graceExit(() => onCloseRef.current())}
                   className="animate-fade-up text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
                   style={{ animationDelay: '260ms' }}
                 >
@@ -441,7 +492,7 @@ export default function OnboardingModal({
                   className="animate-fade-up text-[15px] text-neutral-500 dark:text-neutral-400"
                   style={{ animationDelay: '160ms' }}
                 >
-                  Pick up to 3 vibes.
+                  Pick up to 3 vibes — each card explains the genres behind it.
                 </p>
               </div>
 
@@ -480,7 +531,10 @@ export default function OnboardingModal({
                           {active ? '✓' : ''}
                         </span>
                       </div>
-                      <p className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1 leading-snug">
+                      <p className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 mt-0.5">
+                        {vibe.genreTags}
+                      </p>
+                      <p className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1.5 leading-snug">
                         {vibe.subtitle}
                       </p>
                     </button>
@@ -519,7 +573,7 @@ export default function OnboardingModal({
                   className="animate-fade-up text-[15px] text-neutral-500 dark:text-neutral-400"
                   style={{ animationDelay: '160ms' }}
                 >
-                  Pick a preferred style and pacing — or leave it open.
+                  Pick a format and story length — here&apos;s what each style means.
                 </p>
               </div>
 
@@ -528,7 +582,7 @@ export default function OnboardingModal({
                   <div className="text-xs font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
                     Style
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {ORIGIN_CHOICES.map((opt) => {
                       const active = origin === opt.value;
                       return (
@@ -536,13 +590,36 @@ export default function OnboardingModal({
                           key={opt.value}
                           type="button"
                           onClick={() => setOrigin(opt.value)}
-                          className={`px-4 py-2 rounded-full text-[13px] font-medium border transition-colors ${
+                          className={`text-left p-4 rounded-2xl border transition-colors ${
                             active
-                              ? 'bg-neutral-950 text-accent-400 border-neutral-950 dark:bg-accent-400 dark:text-neutral-950 dark:border-accent-400'
-                              : 'bg-white dark:bg-neutral-900/70 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-accent-400/60'
+                              ? 'border-accent-400 bg-accent-400/[0.08]'
+                              : 'bg-white dark:bg-neutral-900/70 border-neutral-200 dark:border-neutral-800/90 hover:border-accent-400/60'
                           }`}
                         >
-                          {opt.label}
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-[15px] font-semibold leading-snug ${
+                                active
+                                  ? 'text-accent-700 dark:text-accent-400'
+                                  : 'text-neutral-950 dark:text-white'
+                              }`}
+                            >
+                              {opt.label}
+                            </span>
+                            <span
+                              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center flex-shrink-0 transition-colors ${
+                                active
+                                  ? 'bg-accent-400 border-accent-400'
+                                  : 'border-neutral-300 dark:border-neutral-700'
+                              }`}
+                            />
+                          </div>
+                          <p className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 mt-0.5">
+                            {opt.meta}
+                          </p>
+                          <p className="text-[12.5px] text-neutral-500 dark:text-neutral-400 mt-1.5 leading-snug">
+                            {opt.desc}
+                          </p>
                         </button>
                       );
                     })}
@@ -553,7 +630,7 @@ export default function OnboardingModal({
                   <div className="text-xs font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
                     Length
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {LENGTH_CHOICES.map((opt) => {
                       const active = length === opt.value;
                       return (
@@ -561,13 +638,24 @@ export default function OnboardingModal({
                           key={opt.value}
                           type="button"
                           onClick={() => setLength(opt.value)}
-                          className={`px-4 py-2 rounded-full text-[13px] font-medium border transition-colors ${
+                          className={`text-left px-4 py-3.5 rounded-2xl border transition-colors ${
                             active
-                              ? 'bg-neutral-950 text-accent-400 border-neutral-950 dark:bg-accent-400 dark:text-neutral-950 dark:border-accent-400'
-                              : 'bg-white dark:bg-neutral-900/70 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-accent-400/60'
+                              ? 'border-accent-400 bg-accent-400/[0.08]'
+                              : 'bg-white dark:bg-neutral-900/70 border-neutral-200 dark:border-neutral-800/90 hover:border-accent-400/60'
                           }`}
                         >
-                          {opt.label}
+                          <div
+                            className={`text-[14px] font-semibold leading-snug ${
+                              active
+                                ? 'text-accent-700 dark:text-accent-400'
+                                : 'text-neutral-950 dark:text-white'
+                            }`}
+                          >
+                            {opt.label}
+                          </div>
+                          <p className="text-[12px] text-neutral-500 dark:text-neutral-400 mt-0.5 leading-snug">
+                            {opt.desc}
+                          </p>
                         </button>
                       );
                     })}

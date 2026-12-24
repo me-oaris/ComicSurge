@@ -11,6 +11,10 @@
   body {
     @apply bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100 antialiased transition-colors duration-200;
   }
+
+  html.cs-onboarding-pending .cs-main-shell {
+    visibility: hidden;
+  }
 }
 
 @layer utilities {

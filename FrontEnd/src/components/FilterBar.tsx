@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { FORMAT_TOOLTIPS, GENRE_TOOLTIPS } from '@/lib/comicGuide';
 import type { SearchFilters, SortOption } from '@/types/manga';
 
 const ORIGIN_OPTIONS = ['All', 'Manga', 'Manhwa', 'Manhua', 'One-Shot', 'Novel'];
@@ -47,6 +48,7 @@ interface FilterBarProps {
   availableGenres?: string[];
   onChange: (next: SearchFilters) => void;
   onReset: () => void;
+  onOpenGuide?: (tab?: 'formats' | 'genres') => void;
   showSort?: boolean;
 }
 
@@ -55,6 +57,7 @@ export default function FilterBar({
   availableGenres,
   onChange,
   onReset,
+  onOpenGuide,
   showSort = true,
 }: FilterBarProps) {
   const [expanded, setExpanded] = useState(false);
@@ -110,6 +113,7 @@ export default function FilterBar({
               <button
                 key={orig}
                 type="button"
+                title={FORMAT_TOOLTIPS[orig]}
                 onClick={() => onChange({ ...filters, origin: orig })}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors border ${
                   active
@@ -121,6 +125,17 @@ export default function FilterBar({
               </button>
             );
           })}
+          {onOpenGuide && (
+            <button
+              type="button"
+              onClick={() => onOpenGuide('formats')}
+              title="What's the difference between Manga, Manhwa, and Manhua?"
+              aria-label="Explain formats"
+              className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs font-bold text-neutral-500 dark:text-neutral-400 hover:border-accent-400 hover:text-accent-600 dark:hover:text-accent-400 transition-colors"
+            >
+              ?
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -267,22 +282,33 @@ export default function FilterBar({
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between gap-2 mb-2">
               <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                 Genres{' '}
                 <span className="font-normal normal-case text-neutral-400 dark:text-neutral-500">
                   (click once to include, twice to exclude)
                 </span>
               </div>
-              {(activeFilterCount > 0 || filters.origin !== 'All') && (
-                <button
-                  type="button"
-                  onClick={onReset}
-                  className="text-xs font-semibold text-accent-700 dark:text-accent-400 hover:underline"
-                >
-                  Reset all
-                </button>
-              )}
+              <div className="flex items-center gap-3 flex-shrink-0">
+                {onOpenGuide && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenGuide('genres')}
+                    className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 hover:text-accent-700 dark:hover:text-accent-400 transition-colors"
+                  >
+                    Genre guide?
+                  </button>
+                )}
+                {(activeFilterCount > 0 || filters.origin !== 'All') && (
+                  <button
+                    type="button"
+                    onClick={onReset}
+                    className="text-xs font-semibold text-accent-700 dark:text-accent-400 hover:underline"
+                  >
+                    Reset all
+                  </button>
+                )}
+              </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {genresList.map((genre) => {
@@ -292,6 +318,7 @@ export default function FilterBar({
                   <button
                     key={genre}
                     type="button"
+                    title={GENRE_TOOLTIPS[genre]}
                     onClick={() => toggleGenreTriState(genre)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                       included
