@@ -70,6 +70,47 @@
     0% { background-position: 200% 0; }
     100% { background-position: -200% 0; }
   }
+
+  .animate-fade-up {
+    animation: cs-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes cs-fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .cs-caret {
+    display: inline-block;
+    width: 3px;
+    height: 0.9em;
+    margin-left: 4px;
+    vertical-align: -0.08em;
+    border-radius: 9999px;
+    background-color: #f4dd1a;
+    animation: cs-caret-blink 1s step-end infinite;
+  }
+
+  @keyframes cs-caret-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  .cs-ambient-orb {
+    background: radial-gradient(circle, rgba(244, 221, 26, 0.16) 0%, rgba(244, 221, 26, 0.05) 38%, transparent 70%);
+    animation: cs-ambient-breathe 8s ease-in-out infinite alternate;
+  }
+
+  @keyframes cs-ambient-breathe {
+    from { opacity: 0.65; }
+    to { opacity: 1; }
+  }
 }
 
 /* Crisp custom scrollbars for catalog shelves & modals */

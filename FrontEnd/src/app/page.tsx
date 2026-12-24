@@ -570,7 +570,7 @@ function ComicSurgeApp() {
       Boolean(searchParams.get('id'));
     if (hasUrlIntent) return;
     try {
-      const done = localStorage.getItem('comicsurge-onboarded-v1');
+      const done = localStorage.getItem('comicsurge-onboarded-v2');
       if (!done) {
         const timer = setTimeout(() => setShowOnboarding(true), 350);
         return () => clearTimeout(timer);
@@ -582,7 +582,7 @@ function ComicSurgeApp() {
 
   const markOnboarded = useCallback(() => {
     try {
-      localStorage.setItem('comicsurge-onboarded-v1', '1');
+      localStorage.setItem('comicsurge-onboarded-v2', '1');
     } catch {
       // Ignore storage errors
     }
