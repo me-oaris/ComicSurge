@@ -1,0 +1,10 @@
+*.faiss
+*.faiss.part*
+*.json.gz
+anilist_manga.json
+anilist_state.json
+index_meta.json
+feedback_log.jsonl
+__pycache__/
+*.pyc
+.env

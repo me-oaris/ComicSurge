@@ -1,294 +1,119 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
+import type { MangaSuggestion } from '@/types/manga';
 
-interface MangaTitle {
-  id: number;
-  titles: {
-    preferred: string;
-    romaji: string;
-    english: string;
-    native: string;
-    synonyms: string[];
-  };
-  image: string;
+const CACHE_LIMIT = 40;
+const autocompleteCache = new Map<string, MangaSuggestion[]>();
+
+function getCached(key: string): MangaSuggestion[] | undefined {
+  const val = autocompleteCache.get(key);
+  if (val !== undefined) {
+    autocompleteCache.delete(key);
+    autocompleteCache.set(key, val);
+  }
+  return val;
 }
 
-interface MangaSuggestion {
-  id: number;
-  title: string;
-  cover: string;
-  matchedOn?: string;
-}
-
-const normalizeText = (text: string): string => {
-  return text
-    .toLowerCase()
-    .replace(/[\s\-_]+/g, '')
-    .replace(/[^\w\s]/g, '');
-};
-
-class MangaSearchWorker {
-  private mangaData: Record<string, MangaTitle> | null = null;
-  private isLoading = false;
-  private loadPromise: Promise<void> | null = null;
-
-  constructor(private dataUrl: string = '/anilist_manga.json') {
-    // Ensure we're using the correct path to the manga data file
-    console.log('Using manga data URL:', this.dataUrl);
+function setCached(key: string, value: MangaSuggestion[]) {
+  if (autocompleteCache.has(key)) {
+    autocompleteCache.delete(key);
   }
-
-  async loadData(): Promise<void> {
-    if (this.mangaData !== null) return;
-    if (this.loadPromise) return this.loadPromise;
-
-    this.isLoading = true;
-    this.loadPromise = fetch(this.dataUrl)
-      .then(response => {
-        if (!response.ok) {
-          throw new Error(`Failed to load manga data: ${response.status}`);
-        }
-        return response.json();
-      })
-      .then(data => {
-        this.mangaData = data;
-        this.isLoading = false;
-      })
-      .catch(error => {
-        console.error('Error loading manga data:', error);
-        this.isLoading = false;
-        throw error;
-      });
-
-    return this.loadPromise;
-  }
-
-  private normalizedTitlesCache: Map<string, string> = new Map();
-  private searchResultsCache: Map<string, MangaSuggestion[]> = new Map();
-  private cacheSize = 20;
-  
-  private getNormalizedTitle(text: string): string {
-    if (!text) return '';
-    if (this.normalizedTitlesCache.has(text)) {
-      return this.normalizedTitlesCache.get(text)!;
+  autocompleteCache.set(key, value);
+  if (autocompleteCache.size > CACHE_LIMIT) {
+    const firstKey = autocompleteCache.keys().next().value;
+    if (firstKey !== undefined) {
+      autocompleteCache.delete(firstKey);
     }
-    
-    const normalized = normalizeText(text);
-    this.normalizedTitlesCache.set(text, normalized);
-    return normalized;
-  }
-  
-  async search(query: string, limit: number = 5): Promise<MangaSuggestion[]> {
-    const trimmedQuery = query.trim();
-    if (!trimmedQuery) return [];
-    
-    const cacheKey = `${trimmedQuery}:${limit}`;
-    if (this.searchResultsCache.has(cacheKey)) {
-      return this.searchResultsCache.get(cacheKey)!;
-    }
-    
-    try {
-      await this.loadData();
-      if (!this.mangaData) {
-        throw new Error('Failed to load manga data');
-      }
-
-      const normalizedQuery = normalizeText(trimmedQuery);
-      if (normalizedQuery.length < 2) return [];
-      
-      const results: Array<{ suggestion: MangaSuggestion; score: number }> = [];
-      const processedIds = new Set<number>();
-
-      const entries = Object.entries(this.mangaData);
-      const chunkSize = 2000;
-      
-      const earlyExitThreshold = limit * 5;
-
-      for (let i = 0; i < entries.length; i += chunkSize) {
-        const chunk = entries.slice(i, i + chunkSize);
-        
-        for (const [, manga] of chunk) {
-          if (processedIds.has(manga.id)) continue;
-          
-          const mangaTitle = manga.titles.preferred || manga.titles.english || manga.titles.romaji;
-          
-          const titleMatches = [
-            { text: manga.titles.preferred, field: 'preferred', normalized: this.getNormalizedTitle(manga.titles.preferred) },
-            { text: manga.titles.english, field: 'english', normalized: this.getNormalizedTitle(manga.titles.english) },
-            { text: manga.titles.romaji, field: 'romaji', normalized: this.getNormalizedTitle(manga.titles.romaji) },
-            { text: manga.titles.native, field: 'native', normalized: this.getNormalizedTitle(manga.titles.native) }
-          ];
-          
-          if (results.length < earlyExitThreshold && manga.titles.synonyms.length > 0) {
-            for (const syn of manga.titles.synonyms) {
-              if (!syn) continue;
-              titleMatches.push({ 
-                text: syn, 
-                field: 'synonym', 
-                normalized: this.getNormalizedTitle(syn) 
-              });
-            }
-          }
-
-          for (const { text, field, normalized } of titleMatches) {
-            if (!text || !normalized) continue;
-            
-            if (normalized.includes(normalizedQuery)) {
-              let score = 0;
-              
-              if (normalized === normalizedQuery) {
-                score = 100;
-              } else if (normalized.startsWith(normalizedQuery)) {
-                score = 90 - Math.min(10, (normalized.length - normalizedQuery.length) / 10);
-              } else {
-                const matchIndex = normalized.indexOf(normalizedQuery);
-                score = 80 - Math.min(20, matchIndex / 5) - Math.min(10, (normalized.length - normalizedQuery.length) / 20);
-              }
-              
-              if (field === 'preferred') score += 5;
-              if (field === 'english') score += 3;
-              
-              results.push({
-                suggestion: {
-                  id: manga.id,
-                  title: mangaTitle,
-                  cover: manga.image,
-                  matchedOn: text !== mangaTitle ? text : undefined
-                },
-                score
-              });
-              
-              processedIds.add(manga.id);
-              break;
-            }
-          }
-        }
-
-        if (results.length >= earlyExitThreshold) break;
-      }
-
-      const finalResults = results
-        .sort((a, b) => b.score - a.score)
-        .map(result => result.suggestion)
-        .slice(0, limit);
-
-      this.searchResultsCache.set(cacheKey, finalResults);
-      
-      if (this.searchResultsCache.size > this.cacheSize) {
-        const firstKey = this.searchResultsCache.keys().next().value;
-        if (firstKey !== undefined) {
-          this.searchResultsCache.delete(firstKey);
-        }
-      }
-
-      return finalResults;
-    } catch (error) {
-      console.error('Error searching manga:', error);
-      return [];
-    }
-  }
-
-  isDataLoaded(): boolean {
-    return this.mangaData !== null;
-  }
-
-  isDataLoading(): boolean {
-    return this.isLoading;
   }
 }
 
-// Singleton instance
-let searchWorkerInstance: MangaSearchWorker | null = null;
-
-export const getSearchWorker = (): MangaSearchWorker => {
-  if (!searchWorkerInstance) {
-    searchWorkerInstance = new MangaSearchWorker();
-  }
-  return searchWorkerInstance;
-};
-
-export const useMangaSearch = () => {
+export const useMangaSearch = (showAdult: boolean = false) => {
   const [suggestions, setSuggestions] = useState<MangaSuggestion[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const [lastQuery, setLastQuery] = useState<string>('');
-  
-  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingSearchRef = useRef<boolean>(false);
 
-  const searchWorker = getSearchWorker();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    searchWorker.loadData().catch(err => {
-      console.error('Failed to preload manga data:', err);
-      setError(err);
-    });
-    
     return () => {
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-      }
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (abortRef.current) abortRef.current.abort();
     };
   }, []);
 
   const search = useCallback(
-    (query: string, limit: number = 5, debounceMs: number = 300) => {
-      const trimmedQuery = query.trim();
-      
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-        searchTimeoutRef.current = null;
+    (query: string, limit: number = 8, debounceMs: number = 180) => {
+      const trimmed = query.trim();
+
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
       }
-      
-      if (!trimmedQuery) {
+      if (abortRef.current) {
+        abortRef.current.abort();
+        abortRef.current = null;
+      }
+
+      if (trimmed.length < 2) {
         setSuggestions([]);
         setIsLoading(false);
-        setLastQuery('');
+        setError(null);
         return;
       }
-      
-      // Skip if the query is too short (less than 2 chars)
-      if (trimmedQuery.length < 2) {
+
+      const cacheKey = `${trimmed.toLowerCase()}|${limit}|${showAdult ? '1' : '0'}`;
+      const cached = getCached(cacheKey);
+      if (cached) {
+        setSuggestions(cached);
+        setIsLoading(false);
+        setError(null);
         return;
       }
-      
-      if (trimmedQuery === lastQuery) {
-        return;
-      }
-      
-      if (!pendingSearchRef.current) {
-        setIsLoading(true);
-      }
-      
-      pendingSearchRef.current = true;
-      
-      searchTimeoutRef.current = setTimeout(async () => {
+
+      setIsLoading(true);
+      timeoutRef.current = setTimeout(async () => {
+        const controller = new AbortController();
+        abortRef.current = controller;
         try {
-          setLastQuery(trimmedQuery);
           setError(null);
-          
-          const results = await searchWorker.search(trimmedQuery, limit);
-          setSuggestions(results);
+          const data = await api.autocomplete(trimmed, limit, showAdult, controller.signal);
+          const list = Array.isArray(data.suggestions) ? data.suggestions : [];
+          setCached(cacheKey, list);
+          setSuggestions(list);
         } catch (err) {
-          console.error('Error searching manga:', err);
+          if (err instanceof Error && err.name === 'AbortError') return;
           setError(err instanceof Error ? err : new Error(String(err)));
           setSuggestions([]);
         } finally {
-          setIsLoading(false);
-          pendingSearchRef.current = false;
+          if (abortRef.current === controller) {
+            setIsLoading(false);
+            abortRef.current = null;
+          }
         }
       }, debounceMs);
     },
-    [lastQuery]
+    [showAdult]
   );
+
+  const clearSuggestions = useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    setSuggestions([]);
+    setIsLoading(false);
+  }, []);
 
   return {
     search,
     suggestions,
     isLoading,
     error,
-    isDataLoaded: searchWorker.isDataLoaded(),
-    clearSuggestions: useCallback(() => {
-      setSuggestions([]);
-      setLastQuery('');
-    }, [])
+    clearSuggestions,
   };
 };

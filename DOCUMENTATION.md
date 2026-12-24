@@ -1,159 +1,85 @@
 # ComicSurge Documentation
 
-## Important Files and Their Purposes
+## Architecture Overview
 
-### Frontend Files
+ComicSurge uses a **FastAPI** backend serving a prebuilt **FAISS** vector index + in-memory **BM25** lexical index + title/synonym lookup, paired with a **Next.js 15 / React 19 / TypeScript** frontend.
 
-#### `FrontEnd/src/app/page.tsx`
-The main page component of the application. It handles the user interface for searching manga, displaying results, and showing manga details. It includes functionality for:
-- Searching manga by title
-- Finding similar manga based on a title
-- Displaying manga details in a modal
-- Toggling adult content visibility
+The backend automatically supports **both**:
+1. **Legacy dataset schema** (`anilist_manga.json` + `manga_index.faiss` without `index_meta.json`).
+2. **Enriched v2 dataset schema** (adds `tags`, `countryOfOrigin`, `staff`, `recommendations`, `coverMedium`, HTML-cleaned descriptions, and `index_meta.json` with `model_name` + `id_order`).
 
-#### `FrontEnd/src/utils/mangaSearch.ts`
-Provides the manga search functionality used throughout the application. It includes:
-- A `MangaSearchWorker` class that handles searching manga titles
-- The `useMangaSearch` React hook for integrating search functionality into components
-- Caching mechanisms to improve performance
-- Text normalization for better search results
+## Backend API Endpoints
 
-#### `FrontEnd/src/components/MangaAutocomplete.tsx`
-A reusable component for manga search with autocomplete functionality. It displays suggestions as the user types and allows selecting from the suggestions.
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/health` | Returns server status, loaded title count, and active embedding model |
+| `GET` | `/filters` | Returns available genres, top tags, formats, statuses, origins, and year range |
+| `GET` | `/autocomplete?q=&limit=&show_adult=` | Fast server-side prefix, synonym, and fuzzy title suggestions |
+| `GET` | `/discover?show_adult=&limit=` | Returns Trending, Top Rated, Hidden Gems, Short Completed shelves + mood presets |
+| `GET` | `/random?show_adult=&genre=&min_score=&origin=` | Picks a random quality title matching optional filters |
+| `GET` | `/manga/{manga_id}?show_adult=` | Returns full metadata + top 6 quick related titles |
+| `POST` | `/recommend` | Hybrid semantic + BM25 + title-boost search with filters, sorting, and pagination |
+| `POST` | `/similar` | Zero-inference vector reconstruction similarity (`manga_id` or fuzzy `title`) blended with genre/tag overlap and AniList recommendation bonuses |
+| `POST` | `/blend` | Multi-manga vector blending (`positive_ids`, optional `negative_ids`, optional `query` vibe steering) |
+| `POST` | `/feedback` | Appends timestamped `good`/`bad` feedback entries to `feedback_log.jsonl` |
 
-#### `FrontEnd/src/components/ErrorBoundary.tsx`
-A React error boundary component that catches JavaScript errors in child components and displays a fallback UI instead of crashing the application.
+### Shared Filter / Pagination Fields (`POST /recommend`, `/similar`, `/blend`)
 
-### Backend Files
+- `show_adult` (`bool`, default `false`)
+- `min_score` (`float`, default `0.0`)
+- `genres` / `exclude_genres` (`string[]`)
+- `statuses` (`FINISHED` | `RELEASING` | `HIATUS` | `CANCELLED`)
+- `formats` (`MANGA` | `ONE_SHOT` | `NOVEL`)
+- `origin` (`Manga` | `Manhwa` | `Manhua` | `One-Shot` | `Novel`)
+- `min_anilist_score` (`number`)
+- `year_min` / `year_max` (`number`)
+- `min_chapters` / `max_chapters` (`number`)
+- `exclude_ids` (`number[]`)
+- `sort` (`relevance` | `score` | `popularity` | `newest`)
+- `offset` (`number`, default `0`) / `limit` (`number`, default `24`, max `60`)
 
-#### `BackEnd/server.py`
-The main FastAPI server implementation. It provides endpoints for:
-- `/recommend`: Get manga recommendations based on a query
-- `/similar`: Find manga similar to a specific title
-- `/feedback`: Record user feedback on recommendations
+## Environment Variables
 
-It uses a pre-built FAISS index for efficient semantic search and a sentence transformer model for computing text similarity.
+### Backend (`BackEnd/.env`)
+- `INDEX_FILE` (default `manga_index.faiss`)
+- `DATA_FILE` (default `anilist_manga.json`)
+- `META_FILE` (default `index_meta.json`)
+- `INDEX_URL`, `DATA_URL`, `META_URL` (only required if the corresponding local file is missing)
+- `EMBEDDING_MODEL` (optional override; otherwise read from `index_meta.json`, falling back to `sentence-transformers/all-MiniLM-L6-v2`)
+- `CORS_ORIGINS` (comma-separated list, default `*`)
 
-#### `BackEnd/scraper.py`
-A script for scraping manga data from AniList GraphQL API. It fetches manga information including titles, descriptions, cover images, and metadata.
+### Frontend (`FrontEnd/.env.local`)
+- `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`)
+- `NEXT_PUBLIC_API_TIMEOUT` (default `20000`)
+- `NEXT_PUBLIC_APP_NAME` (default `ComicSurge`)
+- `NEXT_PUBLIC_APP_URL`
 
-#### `BackEnd/index_builder.py`
-A script for building the FAISS search index from manga descriptions. It encodes the descriptions using a sentence transformer model and creates a similarity search index.
+## Rebuilding Data & Index
 
-### `FrontEnd/src/config/env.ts`
-This file exports a `config` object that contains environment-specific variables for the frontend application. It reads from `process.env` to get the values, allowing you to configure the application for different environments (development, production, etc.) without changing the code.
+### Using Google Colab
+Open `BackEnd/colab_build_dataset.ipynb` on a T4 GPU runtime to scrape AniList and build:
+- `anilist_manga.json`
+- `manga_index.faiss`
+- `index_meta.json`
 
-The variables are prefixed with `NEXT_PUBLIC_` to be exposed to the browser in a Next.js application.
-
-### Frontend Data File
-
-#### `FrontEnd/anilist_manga.json` and `FrontEnd/public/anilist_manga.json`
-
-The `anilist_manga.json` file contains all the manga data used by the frontend for its search functionality. For the application to work correctly, this file must be present in two locations:
-
-1.  **`FrontEnd/public/anilist_manga.json`**: The file must be in the `public` directory to be served statically. The frontend fetches this file to power the client-side search.
-2.  **`FrontEnd/anilist_manga.json`**: It is recommended to also keep a copy of this file in the root of the frontend directory. This can serve as a source file that can be copied to the `public` directory as part of a build process, or for easier access and management.
-
-### Frontend Environment Variables
-
-To configure the frontend, create a `.env.local` file in the `FrontEnd` directory and add the following variables:
-
-```
-NEXT_PUBLIC_API_URL=localhost:3001
-NEXT_PUBLIC_API_TIMEOUT=30000
-NEXT_PUBLIC_APP_NAME=ComicSurge
-NEXT_PUBLIC_APP_URL=https://comicsurge.next.app
-NEXT_PUBLIC_ENABLE_ANALYTICS=false
-NEXT_PUBLIC_ENABLE_DEBUG=false
-NEXT_PUBLIC_GA_ID=
-NEXT_PUBLIC_GTM_ID=
-```
-
-**Variable Explanations:**
-
-*   `NEXT_PUBLIC_API_URL`: The URL of the backend API.
-*   `NEXT_PUBLIC_API_TIMEOUT`: The timeout for API requests in milliseconds.
-*   `NEXT_PUBLIC_APP_NAME`: The name of the application.
-*   `NEXT_PUBLIC_APP_URL`: The URL of the application.
-*   `NEXT_PUBLIC_ENABLE_ANALYTICS`: Set to `true` to enable analytics.
-*   `NEXT_PUBLIC_ENABLE_DEBUG`: Set to `true` to enable debug mode.
-*   `NEXT_PUBLIC_GA_ID`: Your Google Analytics ID.
-*   `NEXT_PUBLIC_GTM_ID`: Your Google Tag Manager ID.
-
-### Backend Environment Variables
-
-The backend server requires the following environment variables to be set:
-
-*   `INDEX_URL`: The URL to the FAISS index file (`manga_index.faiss`).
-*   `DATA_URL`: The URL to the manga data file (`anilist_manga.json`).
-
-These variables are used to download the necessary files if they are not already present in the `BackEnd` directory. You can set them in your environment or create a `.env` file in the `BackEnd` directory and use a library like `python-dotenv` to load them.
-
-**Example `.env` file for the backend:**
-
-```
-INDEX_URL=https://example.com/manga_index.faiss
-DATA_URL=https://example.com/anilist_manga.json
+### Running Locally
+```bash
+cd BackEnd
+python scraper.py --perPage 50 --output anilist_manga.json --state anilist_state.json
+python index_builder.py --data anilist_manga.json --index manga_index.faiss --meta index_meta.json --model BAAI/bge-small-en-v1.5
 ```
 
-## Usage Instructions
+Use `--maxPages 20` on `scraper.py` for a quick test scrape (~1,000 titles), or `--reset` to start fresh.
 
-### Searching for Manga
+## Running Verification Tests
 
-1. Enter a manga title or keywords in the search box
-2. Select a manga from the autocomplete suggestions or press Enter to search
-3. Browse through the search results
-4. Click on a manga card to view more details
+```bash
+# Backend
+python BackEnd/test_search_engine.py
 
-### Finding Similar Manga
-
-1. Enter a manga title in the "Find Similar" search box
-2. Select a manga from the autocomplete suggestions
-3. Browse through the similar manga results
-4. Click on a manga card to view more details
-
-### Viewing Manga Details
-
-1. Click on a manga card in the search results
-2. A modal will appear with detailed information about the manga
-3. Click outside the modal or press Escape to close it
-
-## Development Guidelines
-
-### Adding New Features
-
-1. **Frontend**: Add new components in the `src/components` directory and update the main page as needed
-2. **Backend**: Add new endpoints in `server.py` following the existing pattern
-
-### Updating the Manga Database
-
-1. Run the scraper script to fetch updated manga data:
-   ```
-   python scraper.py
-   ```
-
-2. Rebuild the search index:
-   ```
-   python index_builder.py
-   ```
-
-### Deployment
-
-#### Frontend Deployment
-
-1. Build the frontend for production:
-   ```
-   cd FrontEnd
-   npm run build
-   ```
-
-2. Deploy the built files from the `.next` directory to your hosting provider
-
-#### Backend Deployment
-
-1. Install the required dependencies on your server
-2. Copy the backend files to your server
-3. Start the server using a production ASGI server like Gunicorn:
-   ```
-   gunicorn -k uvicorn.workers.UvicornWorker server:app
-   ```
+# Frontend
+cd FrontEnd
+npx tsc --noEmit
+npm run lint
+npm run build
+```

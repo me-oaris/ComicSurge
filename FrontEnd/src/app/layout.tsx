@@ -2,32 +2,33 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ 
+const inter = Inter({
   subsets: ["latin"],
-  display: 'swap',
-  variable: '--font-inter',
+  display: "swap",
+  variable: "--font-inter",
 });
 
 export const metadata: Metadata = {
   title: {
     default: "ComicSurge - Discover Your Next Favorite Comic",
-    template: "%s | ComicSurge"
+    template: "%s | ComicSurge",
   },
-  description: "Discover amazing comics tailored to your preferences. Get personalized comic recommendations based on your interests, genres, and reading style. Find your next favorite series today!",
+  description:
+    "Discover amazing manga, manhwa, and manhua tailored to your taste. Instant hybrid semantic search, similar title matching, mood blending, and personal reading lists.",
   icons: {
-    icon: '/favicon.png',
-    apple: '/favicon.png',
-    shortcut: '/favicon.png'
+    icon: "/favicon.png",
+    apple: "/favicon.png",
+    shortcut: "/favicon.png",
   },
   keywords: [
     "comics",
     "manga",
-    "graphic novels",
+    "manhwa",
+    "manhua",
     "comic recommendations",
-    "personalized suggestions",
-    "comic discovery",
-    "reading recommendations",
-    "comic search"
+    "manga discovery",
+    "semantic search",
+    "similar manga",
   ],
   authors: [{ name: "ComicSurge Team" }],
   creator: "ComicSurge",
@@ -37,48 +38,52 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
-  metadataBase: new URL('https://comicsurge.app'),
+  metadataBase: new URL("https://comicsurge.app"),
   alternates: {
-    canonical: '/',
+    canonical: "/",
   },
   openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    url: 'https://comicsurge.app',
-    title: 'ComicSurge - Discover Your Next Favorite Comic',
-    description: 'Discover amazing comics tailored to your preferences. Get personalized comic recommendations based on your interests, genres, and reading style.',
-    siteName: 'ComicSurge',
+    type: "website",
+    locale: "en_US",
+    url: "https://comicsurge.app",
+    title: "ComicSurge - Discover Your Next Favorite Comic",
+    description:
+      "Instant semantic manga, manhwa, and manhua discovery powered by hybrid AI search.",
+    siteName: "ComicSurge",
     images: [
       {
-        url: '/og-image.jpg',
+        url: "/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: 'ComicSurge - Comic Disocovery Platform',
+        alt: "ComicSurge - Comic Discovery Platform",
       },
     ],
   },
   twitter: {
-    card: 'summary_large_image',
-    title: 'ComicSurge - Discover Your Next Favorite Comic',
-    description: 'Discover amazing comics tailored to your preferences. Get personalized comic recommendations based on your interests, genres, and reading style.',
-    images: ['/og-image.jpg'],
-    creator: '@comicsurge',
+    card: "summary_large_image",
+    title: "ComicSurge - Discover Your Next Favorite Comic",
+    description:
+      "Instant semantic manga, manhwa, and manhua discovery powered by hybrid AI search.",
+    images: ["/og-image.jpg"],
+    creator: "@comicsurge",
   },
   robots: {
     index: true,
     follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
-  verification: {
-    google: 'your-google-verification-code',
   },
 };
+
+const themeInitScript = `
+(function() {
+  try {
+    var saved = localStorage.getItem('comicsurge-theme');
+    var isDark = saved ? saved === 'dark' : true;
+    document.documentElement.classList.toggle('dark', isDark);
+  } catch (e) {
+    document.documentElement.classList.add('dark');
+  }
+})();
+`;
 
 export default function RootLayout({
   children,
@@ -86,10 +91,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable}>
-      <body className={`${inter.className} antialiased`}>
-        {children}
-      </body>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className={`${inter.className} min-h-screen`}>{children}</body>
     </html>
   );
 }

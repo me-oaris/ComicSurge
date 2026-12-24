@@ -1,0 +1,137 @@
+'use client';
+
+import type { SearchMode } from '@/types/manga';
+
+interface HeaderProps {
+  mode: SearchMode;
+  onModeChange: (mode: SearchMode) => void;
+  onLogoClick: () => void;
+  onSurpriseMe: () => void;
+  surpriseLoading: boolean;
+  isDark: boolean;
+  onToggleTheme: () => void;
+  libraryCount: number;
+}
+
+const NAV_ITEMS: Array<{ id: SearchMode; label: string }> = [
+  { id: 'search', label: 'Search' },
+  { id: 'similar', label: 'Find Similar' },
+  { id: 'blend', label: 'Mix & Match' },
+  { id: 'library', label: 'Library' },
+];
+
+export default function Header({
+  mode,
+  onModeChange,
+  onLogoClick,
+  onSurpriseMe,
+  surpriseLoading,
+  isDark,
+  onToggleTheme,
+  libraryCount,
+}: HeaderProps) {
+  return (
+    <header className="sticky top-0 z-40 border-b border-neutral-200/80 dark:border-neutral-800/80 bg-white/80 dark:bg-neutral-950/80 backdrop-blur-lg">
+      <div className="container mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onLogoClick}
+          className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded-lg"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-400 text-neutral-950 font-black text-lg shadow-sm group-hover:scale-105 transition-transform">
+            C
+          </span>
+          <div className="text-left">
+            <span className="text-xl font-extrabold tracking-tight text-neutral-900 dark:text-white">
+              Comic<span className="text-accent-700 dark:text-accent-400">Surge</span>
+            </span>
+          </div>
+        </button>
+
+        <nav
+          aria-label="Primary navigation"
+          className="order-3 w-full md:order-2 md:w-auto flex items-center justify-center"
+        >
+          <div className="inline-flex items-center gap-1 rounded-xl bg-neutral-100 dark:bg-neutral-900 p-1 border border-neutral-200 dark:border-neutral-800 overflow-x-auto max-w-full hide-scrollbar">
+            {NAV_ITEMS.map((item) => {
+              const active = mode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onModeChange(item.id)}
+                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-neutral-900 text-accent-400 dark:bg-accent-400 dark:text-neutral-950 shadow-sm'
+                      : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-neutral-800'
+                  }`}
+                >
+                  {item.label}
+                  {item.id === 'library' && libraryCount > 0 && (
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-bold ${
+                        active
+                          ? 'bg-accent-400 text-neutral-950 dark:bg-neutral-950 dark:text-accent-400'
+                          : 'bg-accent-400/30 text-neutral-800 dark:bg-accent-400/20 dark:text-accent-300'
+                      }`}
+                    >
+                      {libraryCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <div className="order-2 md:order-3 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onSurpriseMe}
+            disabled={surpriseLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold bg-accent-400/20 hover:bg-accent-400/35 text-neutral-900 dark:bg-accent-400/15 dark:hover:bg-accent-400/25 dark:text-accent-300 border border-accent-600/30 dark:border-accent-400/30 transition-colors disabled:opacity-50"
+            title="Pick a random manga"
+          >
+            {surpriseLoading ? (
+              <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+              </svg>
+            ) : (
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            )}
+            <span className="hidden sm:inline">Surprise Me</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:border-accent-500/60 hover:text-neutral-900 dark:hover:text-accent-400 transition-colors"
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={isDark ? 'Light mode' : 'Dark mode'}
+          >
+            {isDark ? (
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364-1.414 1.414M7.05 16.95l-1.414 1.414m12.728 0-1.414-1.414M7.05 7.05 5.636 5.636M16 12a4 4 0 11-8 0 4 4 0 018 0z"
+                />
+              </svg>
+            ) : (
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"
+                />
+              </svg>
+            )}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

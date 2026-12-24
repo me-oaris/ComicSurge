@@ -1,7 +1,18 @@
+function normalizeApiUrl(rawUrl?: string): string {
+  const fallback = 'http://localhost:8000';
+  const trimmed = (rawUrl || fallback).trim().replace(/\/+$/, '');
+  if (!trimmed) return fallback;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('localhost') || trimmed.startsWith('127.0.0.1')) {
+    return `http://${trimmed}`;
+  }
+  return `https://${trimmed}`;
+}
+
 export const config = {
   api: {
-    url: process.env.NEXT_PUBLIC_API_URL || 'localhost:3001',
-    timeout: parseInt(process.env.NEXT_PUBLIC_API_TIMEOUT || '30000', 10),
+    url: normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL),
+    timeout: parseInt(process.env.NEXT_PUBLIC_API_TIMEOUT || '20000', 10),
   },
   app: {
     name: process.env.NEXT_PUBLIC_APP_NAME || 'ComicSurge',

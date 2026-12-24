@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1f1f23"/>
+      <stop offset="100%" stop-color="#111113"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f4dd1a"/>
+      <stop offset="100%" stop-color="#d4d85a"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="400" fill="url(#bg)"/>
+  <rect x="18" y="18" width="264" height="364" rx="12" fill="none" stroke="#f4dd1a" stroke-opacity="0.28" stroke-width="2"/>
+  <circle cx="150" cy="176" r="52" fill="url(#accent)" fill-opacity="0.14"/>
+  <path d="M122 146h34a14 14 0 0 1 14 14v44a10 10 0 0 0-10-10h-38zM178 146h-8a14 14 0 0 0-14 14v44a10 10 0 0 1 10-10h12z" fill="none" stroke="url(#accent)" stroke-width="4" stroke-linejoin="round"/>
+  <text x="150" y="256" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="#f4f4f5">Comic<tspan fill="#f4dd1a">Surge</tspan></text>
+  <text x="150" y="280" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a1a1aa">No Cover Available</text>
+</svg>

@@ -1,665 +1,921 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
-import Image from 'next/image';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import BlendPanel from '@/components/BlendPanel';
+import DiscoverSection from '@/components/DiscoverSection';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import LoadingSpinner from '@/components/LoadingSpinner';
+import FilterBar from '@/components/FilterBar';
+import Header from '@/components/Header';
+import LibraryView from '@/components/LibraryView';
 import MangaAutocomplete from '@/components/MangaAutocomplete';
+import MangaCard from '@/components/MangaCard';
+import MangaModal from '@/components/MangaModal';
+import SkeletonGrid from '@/components/SkeletonGrid';
+import { useLibrary } from '@/hooks/useLibrary';
+import { useTheme } from '@/hooks/useTheme';
+import { api } from '@/lib/api';
 import { useMangaSearch } from '@/utils/mangaSearch';
-import config from '@/config/env';
+import {
+  DEFAULT_FILTERS,
+  type Comic,
+  type DiscoverResponse,
+  type FilterOptions,
+  type MangaSuggestion,
+  type MoodPreset,
+  type SearchFilters,
+  type SearchMode,
+  type SortOption,
+} from '@/types/manga';
 
-interface Comic {
-  id: number;
-  title: string;
-  score: number;
-  url: string;
-  cover: string;
-  desc: string;
+const PAGE_SIZE = 24;
+
+function parseFiltersFromParams(params: URLSearchParams): SearchFilters {
+  const genres = params.get('genres')?.split(',').filter(Boolean) ?? [];
+  const excludeGenres = params.get('exclude')?.split(',').filter(Boolean) ?? [];
+  const statuses = params.get('status')?.split(',').filter(Boolean) ?? [];
+  const origin = params.get('origin') || 'All';
+  const minScoreRaw = params.get('minScore');
+  const maxChRaw = params.get('maxCh');
+  const minChRaw = params.get('minCh');
+  const sortRaw = params.get('sort') as SortOption | null;
+  const sort: SortOption =
+    sortRaw && ['relevance', 'score', 'popularity', 'newest'].includes(sortRaw)
+      ? sortRaw
+      : 'relevance';
+  const showAdult = params.get('adult') === '1';
+
+  return {
+    genres,
+    excludeGenres,
+    statuses,
+    origin,
+    minAnilistScore: minScoreRaw ? Number(minScoreRaw) : null,
+    maxChapters: maxChRaw ? Number(maxChRaw) : null,
+    minChapters: minChRaw ? Number(minChRaw) : null,
+    sort,
+    showAdult,
+  };
 }
 
-interface BaseComic {
-  id: number;
-  title: string;
-  cover: string;
-}
+function ComicSurgeApp() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { isDark, toggleTheme } = useTheme();
+  const {
+    library,
+    libraryEntries,
+    libraryCount,
+    hiddenIds,
+    hiddenSet,
+    feedbackMap,
+    recentSearches,
+    positiveTasteIds,
+    negativeTasteIds,
+    setStatus,
+    toggleFavorite,
+    hideManga,
+    clearHidden,
+    setFeedback,
+    addRecentSearch,
+    clearRecentSearches,
+    exportLibraryJson,
+    importLibraryJson,
+  } = useLibrary();
 
-interface ApiResponse {
-  results: Comic[];
-}
-
-interface SimilarApiResponse {
-  base: BaseComic;
-  results: Comic[];
-}
-
-function normalizeCoverUrl(url: string): string {
-  try {
-    if (!url) return url;
-    if (url.includes('anilistcdn') && url.includes('/cover/large/')) {
-      return url.replace('/cover/large/', '/cover/medium/');
-    }
-  } catch {}
-  return url;
-}
-
-export default function Home() {
+  const [mode, setMode] = useState<SearchMode>('search');
   const [query, setQuery] = useState('');
+  const [similarTitle, setSimilarTitle] = useState('');
+  const [similarId, setSimilarId] = useState<number | null>(null);
+  const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
+
+  const [filterOptions, setFilterOptions] = useState<FilterOptions | null>(null);
+  const [discoverData, setDiscoverData] = useState<DiscoverResponse | null>(null);
+  const [discoverLoading, setDiscoverLoading] = useState(false);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
+
+  const [results, setResults] = useState<Comic[]>([]);
+  const [baseComic, setBaseComic] = useState<Comic | null>(null);
+  const [totalResults, setTotalResults] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [showAdult, setShowAdult] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [surpriseLoading, setSurpriseLoading] = useState(false);
+
+  // Blend state
+  const [positiveSeeds, setPositiveSeeds] = useState<MangaSuggestion[]>([]);
+  const [negativeSeeds, setNegativeSeeds] = useState<MangaSuggestion[]>([]);
+  const [blendVibe, setBlendVibe] = useState('');
+
+  // Modal state
   const [selectedComic, setSelectedComic] = useState<Comic | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [searchMode, setSearchMode] = useState<'search' | 'similar'>('search');
-  const [similarTitle, setSimilarTitle] = useState('');
-  const { search, suggestions, isLoading: suggestionsLoading, clearSuggestions } = useMangaSearch();
-  const [feedbackStatus, setFeedbackStatus] = useState<{[key: number]: 'good' | 'bad' | null}>({});
-  
-  const [searchResults, setSearchResults] = useState<Comic[]>([]);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [similarResults, setSimilarResults] = useState<Comic[]>([]);
-  const [similarError, setSimilarError] = useState<string | null>(null);
-  const [baseComic, setBaseComic] = useState<BaseComic | null>(null);
-  
-  const results = searchMode === 'search' ? searchResults : similarResults;
-  const error = searchMode === 'search' ? searchError : similarError;
 
-  const createUniqueKey = (comic: Comic, index: number) => {
-    return `${comic.id}-${comic.title}-${index}`;
-  };
+  const {
+    search: searchSuggestions,
+    suggestions,
+    isLoading: suggestionsLoading,
+    clearSuggestions,
+  } = useMangaSearch(filters.showAdult);
 
-  const handleComicClick = (comic: Comic) => {
-    setSelectedComic(comic);
-    setShowModal(true);
-  };
+  const initializedRef = useRef(false);
+  const lastActionRef = useRef<{ type: 'search' | 'similar' | 'blend'; query?: string; mangaId?: number | null; title?: string } | null>(null);
 
-  const closeModal = () => {
-    setShowModal(false);
-    setSelectedComic(null);
-  };
+  const favoriteIds = useMemo(
+    () => new Set(libraryEntries.filter((e) => e.favorite).map((e) => e.comic.id)),
+    [libraryEntries]
+  );
 
-  const handleModeChange = (mode: 'search' | 'similar') => {
-    if (mode !== searchMode) {
-      setSearchMode(mode);
-      setSelectedComic(null);
-      setShowModal(false);
-      clearSuggestions();
-    }
-  };
+  const syncUrl = useCallback(
+    (nextMode: SearchMode, nextQuery: string, nextSimilarTitle: string, nextSimilarId: number | null, nextFilters: SearchFilters) => {
+      const p = new URLSearchParams();
+      if (nextMode !== 'search') p.set('mode', nextMode);
+      if (nextMode === 'search' && nextQuery.trim()) p.set('q', nextQuery.trim());
+      if (nextMode === 'similar' && nextSimilarTitle.trim()) p.set('title', nextSimilarTitle.trim());
+      if (nextMode === 'similar' && nextSimilarId) p.set('id', String(nextSimilarId));
+      if (nextFilters.genres.length > 0) p.set('genres', nextFilters.genres.join(','));
+      if (nextFilters.excludeGenres.length > 0) p.set('exclude', nextFilters.excludeGenres.join(','));
+      if (nextFilters.statuses.length > 0) p.set('status', nextFilters.statuses.join(','));
+      if (nextFilters.origin !== 'All') p.set('origin', nextFilters.origin);
+      if (nextFilters.minAnilistScore) p.set('minScore', String(nextFilters.minAnilistScore));
+      if (nextFilters.maxChapters) p.set('maxCh', String(nextFilters.maxChapters));
+      if (nextFilters.minChapters) p.set('minCh', String(nextFilters.minChapters));
+      if (nextFilters.sort !== 'relevance') p.set('sort', nextFilters.sort);
+      if (nextFilters.showAdult) p.set('adult', '1');
+      const qs = p.toString();
+      router.replace(qs ? `/?${qs}` : '/', { scroll: false });
+    },
+    [router]
+  );
 
-  const handleSuggestionSelect = useCallback((suggestion: {id: number; title: string; cover: string}) => {
-    setSimilarTitle(suggestion.title);
-    clearSuggestions();
-  }, [clearSuggestions]);
-
-  const handleSimilarTitleChange = useCallback((value: string) => {
-    setSimilarTitle(value);
-    search(value, 5, 250);
-  }, [search]);
-
-  const handleSimilarSearch = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!similarTitle.trim()) {
-      setSimilarError('Please enter a manga title');
-      return;
-    }
-
-    setLoading(true);
-    setSimilarError(null);
-    
+  const loadDiscover = useCallback(async (showAdult: boolean) => {
+    setDiscoverLoading(true);
+    setDiscoverError(null);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), config.api.timeout);
-
-      const response = await fetch(`${config.api.url}/similar`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          title: similarTitle.trim(),
-          show_adult: showAdult,
-          min_score: 40,
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data: SimilarApiResponse = await response.json();
-      
-      if (!data.base || !data.results || !Array.isArray(data.results)) {
-        throw new Error('Invalid response format');
-      }
-      
-      const normalizedBase = {
-        ...data.base,
-        cover: normalizeCoverUrl(data.base.cover),
-      };
-      setBaseComic(normalizedBase);
-      
-      const normalizedResults = data.results.map((c: Comic) => ({
-        ...c,
-        cover: normalizeCoverUrl(c.cover),
-      }));
-      
-      const baseAsComic: Comic = {
-        id: normalizedBase.id,
-        title: normalizedBase.title,
-        cover: normalizedBase.cover,
-        score: 100,
-        url: `https://anilist.co/manga/${normalizedBase.id}`,
-        desc: 'This is the base manga you searched for similar recommendations.',
-      };
-      
-      setSimilarResults([baseAsComic, ...normalizedResults]);
-    } catch (error) {
-      console.error('Error fetching similar manga:', error);
-      
-      if (error instanceof Error) {
-        if (error.name === 'AbortError') {
-          setSimilarError('Request timed out. Please try again.');
-        } else {
-          setSimilarError(error.message);
-        }
-      } else {
-        setSimilarError('An unexpected error occurred');
-      }
-      
-      setSimilarResults([]);
-      setBaseComic(null);
+      const data = await api.discover(showAdult, 12);
+      setDiscoverData(data);
+    } catch (err) {
+      setDiscoverError(err instanceof Error ? err.message : 'Unable to reach backend API');
     } finally {
-      setLoading(false);
+      setDiscoverLoading(false);
     }
-  }, [similarTitle, showAdult]);
+  }, []);
 
-  const handleSubmit = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!query.trim()) {
-      setSearchError('Please enter a search query');
-      return;
-    }
-
-    setLoading(true);
-    setSearchError(null);
-    
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), config.api.timeout);
-
-      const response = await fetch(`${config.api.url}/recommend`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          query: query.trim(),
-          show_adult: showAdult,
-          top_k: 10,
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data: ApiResponse = await response.json();
-      
-      if (!data.results || !Array.isArray(data.results)) {
-        throw new Error('Invalid response format');
-      }
-      
-      const normalized = data.results.map((c: Comic) => ({
-        ...c,
-        cover: normalizeCoverUrl(c.cover),
-      }));
-      setSearchResults(normalized);
-      setBaseComic(null);
-    } catch (error) {
-      console.error('Error fetching data:', error);
-      
-      if (error instanceof Error) {
-        if (error.name === 'AbortError') {
-          setSearchError('Request timed out. Please try again.');
-        } else {
-          setSearchError(error.message);
-        }
-      } else {
-        setSearchError('An unexpected error occurred');
-      }
-      
-      setSearchResults([]);
-      setBaseComic(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [query, showAdult]);
-
-  const handleFeedback = async (comicId: number, feedback: 'good' | 'bad') => {
-    try {
-      const response = await fetch(`${config.api.url}/feedback`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          manga_id: comicId,
-          feedback: feedback,
-        }),
-      });
-
-      if (response.ok) {
-        setFeedbackStatus(prev => ({ ...prev, [comicId]: feedback }));
-      }
-    } catch (error) {
-      console.error('Error submitting feedback:', error);
-    }
-  };
+  // Load filter metadata & discovery shelves
+  useEffect(() => {
+    api.filters().then(setFilterOptions).catch(() => {});
+  }, []);
 
   useEffect(() => {
-    const handleEscKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && showModal) {
-        closeModal();
+    loadDiscover(filters.showAdult);
+  }, [filters.showAdult, loadDiscover]);
+
+  const executeSearch = useCallback(
+    async (
+      searchQuery: string,
+      activeFilters: SearchFilters,
+      offset = 0,
+      append = false
+    ) => {
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+        setError(null);
+        setBaseComic(null);
+        setHasSearched(true);
       }
-    };
 
-    if (showModal) {
-      document.addEventListener('keydown', handleEscKey);
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
+      lastActionRef.current = { type: 'search', query: searchQuery };
+      if (!append && searchQuery.trim()) {
+        addRecentSearch(searchQuery.trim());
+      }
+
+      try {
+        const res = await api.recommend({
+          query: searchQuery,
+          filters: activeFilters,
+          excludeIds: hiddenIds,
+          offset,
+          limit: PAGE_SIZE,
+        });
+        setResults((prev) => (append ? [...prev, ...res.results] : res.results));
+        setTotalResults(res.total);
+        setHasMore(res.has_more);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch recommendations');
+        if (!append) {
+          setResults([]);
+          setTotalResults(0);
+          setHasMore(false);
+        }
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [addRecentSearch, hiddenIds]
+  );
+
+  const executeSimilar = useCallback(
+    async (
+      targetId: number | null,
+      targetTitle: string,
+      activeFilters: SearchFilters,
+      offset = 0,
+      append = false
+    ) => {
+      if (!targetId && !targetTitle.trim()) {
+        setError('Please enter or pick a manga title first.');
+        return;
+      }
+
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+        setError(null);
+        setHasSearched(true);
+      }
+
+      lastActionRef.current = { type: 'similar', mangaId: targetId, title: targetTitle };
+
+      try {
+        const res = await api.similar({
+          mangaId: targetId,
+          title: targetTitle,
+          filters: activeFilters,
+          excludeIds: hiddenIds,
+          offset,
+          limit: PAGE_SIZE,
+        });
+        setBaseComic(res.base);
+        setResults((prev) => (append ? [...prev, ...res.results] : res.results));
+        setTotalResults(res.total);
+        setHasMore(res.has_more);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Title not found');
+        if (!append) {
+          setBaseComic(null);
+          setResults([]);
+          setTotalResults(0);
+          setHasMore(false);
+        }
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [hiddenIds]
+  );
+
+  const executeBlend = useCallback(
+    async (
+      posIds: number[],
+      negIds: number[],
+      vibe: string,
+      activeFilters: SearchFilters,
+      offset = 0,
+      append = false
+    ) => {
+      if (posIds.length === 0 && !vibe.trim()) {
+        setError('Add at least one manga seed or describe a vibe.');
+        return;
+      }
+
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+        setError(null);
+        setBaseComic(null);
+        setHasSearched(true);
+      }
+
+      lastActionRef.current = { type: 'blend' };
+
+      try {
+        const mergedNeg = Array.from(new Set([...negIds, ...hiddenIds]));
+        const res = await api.blend({
+          positiveIds: posIds,
+          negativeIds: mergedNeg,
+          query: vibe,
+          filters: activeFilters,
+          excludeIds: hiddenIds,
+          offset,
+          limit: PAGE_SIZE,
+        });
+        setResults((prev) => (append ? [...prev, ...res.results] : res.results));
+        setTotalResults(res.total);
+        setHasMore(res.has_more);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Blend failed');
+        if (!append) {
+          setResults([]);
+          setTotalResults(0);
+          setHasMore(false);
+        }
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [hiddenIds]
+  );
+
+  // Hydrate initial state from URL params once
+  useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+
+    const urlMode = (searchParams.get('mode') as SearchMode | null) || 'search';
+    const validMode: SearchMode = ['search', 'similar', 'blend', 'library'].includes(urlMode)
+      ? urlMode
+      : 'search';
+    const urlQuery = searchParams.get('q') || '';
+    const urlTitle = searchParams.get('title') || '';
+    const urlId = searchParams.get('id');
+    const parsedId = urlId ? Number(urlId) : null;
+    const parsedFilters = parseFiltersFromParams(searchParams);
+
+    setMode(validMode);
+    setQuery(urlQuery);
+    setSimilarTitle(urlTitle);
+    setSimilarId(parsedId);
+    setFilters(parsedFilters);
+
+    const hasActiveFilter =
+      parsedFilters.genres.length > 0 ||
+      parsedFilters.excludeGenres.length > 0 ||
+      parsedFilters.statuses.length > 0 ||
+      parsedFilters.origin !== 'All' ||
+      parsedFilters.minAnilistScore !== null ||
+      parsedFilters.maxChapters !== null ||
+      parsedFilters.minChapters !== null;
+
+    if (validMode === 'search' && (urlQuery || hasActiveFilter)) {
+      executeSearch(urlQuery, parsedFilters, 0, false);
+    } else if (validMode === 'similar' && (parsedId || urlTitle)) {
+      executeSimilar(parsedId, urlTitle, parsedFilters, 0, false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    return () => {
-      document.removeEventListener('keydown', handleEscKey);
-      document.body.style.overflow = 'unset';
+  const handleModeChange = (nextMode: SearchMode) => {
+    setMode(nextMode);
+    setError(null);
+    clearSuggestions();
+    if (nextMode === 'library') {
+      syncUrl(nextMode, query, similarTitle, similarId, filters);
+    } else {
+      syncUrl(nextMode, query, similarTitle, similarId, filters);
+    }
+  };
+
+  const handleLogoClick = () => {
+    setMode('search');
+    setQuery('');
+    setSimilarTitle('');
+    setSimilarId(null);
+    setFilters(DEFAULT_FILTERS);
+    setResults([]);
+    setBaseComic(null);
+    setTotalResults(0);
+    setHasMore(false);
+    setHasSearched(false);
+    setError(null);
+    lastActionRef.current = null;
+    router.replace('/', { scroll: false });
+  };
+
+  const handleFiltersChange = (nextFilters: SearchFilters) => {
+    setFilters(nextFilters);
+    syncUrl(mode, query, similarTitle, similarId, nextFilters);
+    if (mode === 'search' && (hasSearched || query.trim() || nextFilters.genres.length > 0 || nextFilters.origin !== 'All' || nextFilters.statuses.length > 0 || nextFilters.minAnilistScore !== null || nextFilters.maxChapters !== null)) {
+      executeSearch(query, nextFilters, 0, false);
+    } else if (mode === 'similar' && hasSearched && (similarId || similarTitle.trim())) {
+      executeSimilar(similarId, similarTitle, nextFilters, 0, false);
+    } else if (mode === 'blend' && hasSearched && (positiveSeeds.length > 0 || blendVibe.trim())) {
+      executeBlend(
+        positiveSeeds.map((s) => s.id),
+        negativeSeeds.map((s) => s.id),
+        blendVibe,
+        nextFilters,
+        0,
+        false
+      );
+    }
+  };
+
+  const handleResetFilters = () => {
+    const reset = { ...DEFAULT_FILTERS, showAdult: filters.showAdult };
+    handleFiltersChange(reset);
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mode === 'search') {
+      syncUrl('search', query, similarTitle, similarId, filters);
+      executeSearch(query, filters, 0, false);
+    } else if (mode === 'similar') {
+      syncUrl('similar', query, similarTitle, similarId, filters);
+      executeSimilar(similarId, similarTitle, filters, 0, false);
+    }
+  };
+
+  const handleFindSimilarFromComic = useCallback(
+    (comic: Comic) => {
+      setMode('similar');
+      setSimilarId(comic.id);
+      setSimilarTitle(comic.title);
+      clearSuggestions();
+      syncUrl('similar', query, comic.title, comic.id, filters);
+      executeSimilar(comic.id, comic.title, filters, 0, false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [clearSuggestions, executeSimilar, filters, query, syncUrl]
+  );
+
+  const handleAddToBlend = useCallback((comic: Comic) => {
+    const suggestion: MangaSuggestion = {
+      id: comic.id,
+      title: comic.title,
+      cover: comic.cover,
+      year: comic.year,
+      score: comic.averageScore,
+      format: comic.format,
+      origin: comic.origin,
     };
-  }, [showModal]);
+    setPositiveSeeds((prev) => {
+      if (prev.some((s) => s.id === suggestion.id) || prev.length >= 5) return prev;
+      return [...prev, suggestion];
+    });
+    setMode('blend');
+  }, []);
+
+  const handlePresetClick = (preset: MoodPreset) => {
+    const nextFilters: SearchFilters = {
+      ...DEFAULT_FILTERS,
+      showAdult: filters.showAdult,
+      genres: preset.filters?.genres ?? [],
+      excludeGenres: preset.filters?.exclude_genres ?? [],
+      statuses: preset.filters?.statuses ?? [],
+      maxChapters: preset.filters?.max_chapters ?? null,
+      minAnilistScore: preset.filters?.min_anilist_score ?? null,
+      origin: preset.filters?.origin ?? 'All',
+    };
+    setMode('search');
+    setQuery(preset.query);
+    setFilters(nextFilters);
+    syncUrl('search', preset.query, similarTitle, similarId, nextFilters);
+    executeSearch(preset.query, nextFilters, 0, false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleGenreClick = (genre: string) => {
+    const nextFilters: SearchFilters = {
+      ...filters,
+      genres: filters.genres.includes(genre) ? filters.genres : [...filters.genres, genre],
+    };
+    setMode('search');
+    setFilters(nextFilters);
+    syncUrl('search', query, similarTitle, similarId, nextFilters);
+    executeSearch(query, nextFilters, 0, false);
+  };
+
+  const handleSurpriseMe = async () => {
+    setSurpriseLoading(true);
+    try {
+      const res = await api.randomManga({
+        showAdult: filters.showAdult,
+        origin: filters.origin,
+        minScore: 72,
+      });
+      setSelectedComic(res.manga);
+      setShowModal(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not fetch a random manga.');
+    } finally {
+      setSurpriseLoading(false);
+    }
+  };
+
+  const handleFeedback = async (comicId: number, value: 'good' | 'bad') => {
+    setFeedback(comicId, value);
+    try {
+      await api.feedback(comicId, value);
+    } catch {
+      // Local feedback state is already saved
+    }
+  };
+
+  const handleRecommendFromLibrary = () => {
+    const favs = libraryEntries
+      .filter((e) => e.favorite || e.status === 'completed' || e.status === 'reading')
+      .slice(0, 5)
+      .map((e) => ({
+        id: e.comic.id,
+        title: e.comic.title,
+        cover: e.comic.cover,
+        year: e.comic.year,
+        score: e.comic.averageScore,
+        format: e.comic.format,
+        origin: e.comic.origin,
+      }));
+    setPositiveSeeds(favs);
+    setMode('blend');
+    executeBlend(positiveTasteIds, negativeTasteIds, '', filters, 0, false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleLoadMore = () => {
+    const nextOffset = results.length;
+    if (mode === 'search') {
+      executeSearch(query, filters, nextOffset, true);
+    } else if (mode === 'similar') {
+      executeSimilar(similarId, similarTitle, filters, nextOffset, true);
+    } else if (mode === 'blend') {
+      executeBlend(
+        positiveSeeds.map((s) => s.id),
+        negativeSeeds.map((s) => s.id),
+        blendVibe,
+        filters,
+        nextOffset,
+        true
+      );
+    }
+  };
+
+  const visibleResults = useMemo(
+    () => results.filter((comic) => !hiddenSet.has(comic.id)),
+    [results, hiddenSet]
+  );
+
+  const showDiscover = mode === 'search' && !hasSearched && !loading;
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen animated-bg dark:bg-gradient-to-br dark:from-neutral-900 dark:to-neutral-800 relative overflow-hidden">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-20 left-10 w-32 h-32 bg-accent-200/30 rounded-full blur-xl float"></div>
-          <div className="absolute top-40 right-20 w-24 h-24 bg-accent-200/30 rounded-full blur-lg float" style={{animationDelay: '2s'}}></div>
-          <div className="absolute bottom-20 left-1/4 w-40 h-40 bg-accent-300/20 rounded-full blur-2xl float" style={{animationDelay: '4s'}}></div>
-        </div>
+      <div className="min-h-screen cs-backdrop-glow">
+        <Header
+          mode={mode}
+          onModeChange={handleModeChange}
+          onLogoClick={handleLogoClick}
+          onSurpriseMe={handleSurpriseMe}
+          surpriseLoading={surpriseLoading}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          libraryCount={libraryCount}
+        />
 
-        <header className="relative border-b border-accent-200/50 dark:border-accent-800 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md">
-          <div className="container mx-auto px-4 py-6">
-            <div className="text-center">
-              <h1 className="text-4xl font-bold text-neutral-900 dark:text-white mb-2">
-                Comic<span className="text-accent-600 dark:text-accent-400">Surge</span>
-              </h1>
-              <p className="text-neutral-600 dark:text-neutral-400">
-                Find your next favorite manga or comic
-              </p>
-            </div>
-          </div>
-        </header>
+        <main className="container mx-auto px-4 py-7 sm:py-9 space-y-8">
+          {/* Hero + Controls */}
+          {mode !== 'library' && (
+            <section className="max-w-4xl mx-auto space-y-5">
+              {showDiscover && (
+                <div className="text-center space-y-2 pb-1">
+                  <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-neutral-900 dark:text-white">
+                    Find your next{' '}
+                    <span className="text-accent-700 dark:text-accent-400">obsession</span>
+                  </h1>
+                  <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 max-w-xl mx-auto">
+                    Describe a vibe, match a favorite title, or blend multiple manga with instant hybrid search.
+                  </p>
+                </div>
+              )}
 
-        <main className="container mx-auto px-4 py-8 relative z-10">
-          <div className="max-w-4xl mx-auto mb-8">
-            <div className="flex justify-center mb-6">
-              <div className="bg-white dark:bg-neutral-800 rounded-lg p-1 shadow-lg border border-accent-200 dark:border-accent-800">
-                <button
-                  onClick={() => handleModeChange('search')}
-                  className={`px-6 py-2 rounded-md font-semibold transition-all duration-200 ${
-                    searchMode === 'search'
-                      ? 'bg-black text-white shadow-md'
-                      : 'text-accent-700 dark:text-accent-300 hover:bg-accent-50 dark:hover:bg-accent-900'
-                  }`}
-                >
-                  Search Comics
-                </button>
-                <button
-                  onClick={() => handleModeChange('similar')}
-                  className={`px-6 py-2 rounded-md font-semibold transition-all duration-200 ${
-                    searchMode === 'similar'
-                      ? 'bg-black text-white shadow-md'
-                      : 'text-accent-700 dark:text-accent-300 hover:bg-accent-50 dark:hover:bg-accent-900'
-                  }`}
-                >
-                  Find Similar
-                </button>
-              </div>
-            </div>
-
-                        <form onSubmit={searchMode === 'search' ? handleSubmit : handleSimilarSearch} className="space-y-4">
-                <div className="relative">
-                  {searchMode === 'search' ? (
-                    <input
-                      type="text"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Describe what you're looking for (e.g., 'dark fantasy with magic', 'slice of life romance')"
-                      className="w-full px-6 py-4 pr-16 text-lg bg-white dark:bg-neutral-800 border border-accent-300 dark:border-accent-700 rounded-xl focus:ring-2 focus:ring-accent-500 focus:border-transparent shadow-lg transition-all duration-200 text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-400"
-                      aria-describedby="search-help"
-                    />
-                  ) : (
-                    <MangaAutocomplete
-                      value={similarTitle}
-                      onChange={handleSimilarTitleChange}
-                      onSelect={handleSuggestionSelect}
-                      placeholder="Enter a manga title you like (e.g., 'One Piece', 'Attack on Titan')"
-                      suggestions={suggestions}
-                      loading={suggestionsLoading}
-                      className=""
-                    />
-                  )}
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="absolute right-2 top-2 bottom-2 px-6 bg-gradient-to-r from-accent-600 to-accent-700 hover:from-accent-700 hover:to-accent-800 disabled:from-neutral-400 disabled:to-neutral-400 text-white rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-offset-2 shadow-lg flex items-center"
-                    aria-label={searchMode === 'search' ? 'Search comics' : 'Find similar manga'}
-                  >
-                    {loading ? (
-                      <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
+              {(mode === 'search' || mode === 'similar') && (
+                <form onSubmit={handleSearchSubmit} className="space-y-3">
+                  <div className="relative">
+                    {mode === 'search' ? (
+                      <input
+                        type="text"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Describe what you want to read (e.g., 'dark fantasy revenge', 'cozy cafe romance')..."
+                        className="w-full px-5 py-4 pr-16 text-base sm:text-lg bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-accent-400 focus:border-transparent shadow-sm transition-all text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-400"
+                      />
                     ) : (
-                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 5.65 5.65a7.5 7.5 0 0 0 11 11Z" />
-                      </svg>
+                      <MangaAutocomplete
+                        value={similarTitle}
+                        onChange={(val) => {
+                          setSimilarTitle(val);
+                          setSimilarId(null);
+                          searchSuggestions(val, 8, 180);
+                        }}
+                        onSelect={(suggestion) => {
+                          setSimilarId(suggestion.id);
+                          setSimilarTitle(suggestion.title);
+                          clearSuggestions();
+                          syncUrl('similar', query, suggestion.title, suggestion.id, filters);
+                          executeSimilar(suggestion.id, suggestion.title, filters, 0, false);
+                        }}
+                        placeholder="Type a manga title (e.g., 'Berserk', 'Solo Leveling', 'Monster')..."
+                        suggestions={suggestions}
+                        loading={suggestionsLoading}
+                      />
                     )}
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      aria-label={mode === 'search' ? 'Search manga' : 'Find similar manga'}
+                      className="absolute right-2 top-2 bottom-2 px-4 sm:px-5 rounded-xl bg-accent-400 hover:bg-accent-300 disabled:bg-neutral-300 dark:disabled:bg-neutral-700 text-neutral-950 font-bold transition-colors flex items-center justify-center shadow-sm"
+                    >
+                      {loading ? (
+                        <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                        </svg>
+                      ) : (
+                        <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.3" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 5.65 5.65a7.5 7.5 0 0 0 11 11Z" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Recent searches */}
+                  {mode === 'search' && recentSearches.length > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar text-xs">
+                      <span className="text-neutral-400 dark:text-neutral-500 flex-shrink-0">Recent:</span>
+                      {recentSearches.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => {
+                            setQuery(item);
+                            syncUrl('search', item, similarTitle, similarId, filters);
+                            executeSearch(item, filters, 0, false);
+                          }}
+                          className="px-2.5 py-1 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-accent-400 whitespace-nowrap transition-colors"
+                        >
+                          {item}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={clearRecentSearches}
+                        className="px-2 py-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 flex-shrink-0"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                </form>
+              )}
+
+              {mode === 'blend' && (
+                <BlendPanel
+                  positiveSeeds={positiveSeeds}
+                  negativeSeeds={negativeSeeds}
+                  vibeQuery={blendVibe}
+                  showAdult={filters.showAdult}
+                  loading={loading}
+                  canLoadFavorites={positiveTasteIds.length > 0}
+                  onAddPositive={(item) =>
+                    setPositiveSeeds((prev) =>
+                      prev.some((s) => s.id === item.id) || prev.length >= 5 ? prev : [...prev, item]
+                    )
+                  }
+                  onRemovePositive={(id) =>
+                    setPositiveSeeds((prev) => prev.filter((s) => s.id !== id))
+                  }
+                  onAddNegative={(item) =>
+                    setNegativeSeeds((prev) =>
+                      prev.some((s) => s.id === item.id) || prev.length >= 5 ? prev : [...prev, item]
+                    )
+                  }
+                  onRemoveNegative={(id) =>
+                    setNegativeSeeds((prev) => prev.filter((s) => s.id !== id))
+                  }
+                  onVibeChange={setBlendVibe}
+                  onLoadFavorites={() => {
+                    const favs = libraryEntries
+                      .filter((e) => e.favorite || e.status === 'completed' || e.status === 'reading')
+                      .slice(0, 5)
+                      .map((e) => ({
+                        id: e.comic.id,
+                        title: e.comic.title,
+                        cover: e.comic.cover,
+                        year: e.comic.year,
+                        score: e.comic.averageScore,
+                        format: e.comic.format,
+                        origin: e.comic.origin,
+                      }));
+                    setPositiveSeeds(favs);
+                  }}
+                  onClearAll={() => {
+                    setPositiveSeeds([]);
+                    setNegativeSeeds([]);
+                    setBlendVibe('');
+                    setResults([]);
+                    setHasSearched(false);
+                  }}
+                  onSubmit={() =>
+                    executeBlend(
+                      positiveSeeds.map((s) => s.id),
+                      negativeSeeds.map((s) => s.id),
+                      blendVibe,
+                      filters,
+                      0,
+                      false
+                    )
+                  }
+                />
+              )}
+
+              <FilterBar
+                filters={filters}
+                availableGenres={filterOptions?.genres}
+                onChange={handleFiltersChange}
+                onReset={handleResetFilters}
+              />
+            </section>
+          )}
+
+          {/* Error Banner */}
+          {error && mode !== 'library' && (
+            <div className="max-w-4xl mx-auto rounded-2xl border border-red-300 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-4 flex items-center gap-3">
+              <svg className="w-5 h-5 text-red-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                <path
+                  fillRule="evenodd"
+                  d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+            </div>
+          )}
+
+          {/* Library View */}
+          {mode === 'library' && (
+            <LibraryView
+              entries={libraryEntries}
+              hiddenCount={hiddenIds.length}
+              positiveTasteCount={positiveTasteIds.length}
+              onComicClick={(c) => {
+                setSelectedComic(c);
+                setShowModal(true);
+              }}
+              onToggleFavorite={toggleFavorite}
+              onFindSimilar={handleFindSimilarFromComic}
+              onRecommendFromLibrary={handleRecommendFromLibrary}
+              onClearHidden={clearHidden}
+              onExportJson={exportLibraryJson}
+              onImportJson={importLibraryJson}
+            />
+          )}
+
+          {/* Discovery Homepage */}
+          {showDiscover && (
+            <DiscoverSection
+              data={discoverData}
+              loading={discoverLoading}
+              offlineError={discoverError}
+              hiddenSet={hiddenSet}
+              favoriteIds={favoriteIds}
+              onPresetClick={handlePresetClick}
+              onComicClick={(c) => {
+                setSelectedComic(c);
+                setShowModal(true);
+              }}
+              onToggleFavorite={toggleFavorite}
+              onFindSimilar={handleFindSimilarFromComic}
+              onHide={hideManga}
+              onRetry={() => loadDiscover(filters.showAdult)}
+            />
+          )}
+
+          {/* Loading Skeletons */}
+          {mode !== 'library' && loading && <SkeletonGrid count={12} />}
+
+          {/* Results Grid */}
+          {mode !== 'library' && !loading && hasSearched && (
+            <section className="space-y-5">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white">
+                    {mode === 'similar' && baseComic
+                      ? `Similar to ${baseComic.title}`
+                      : mode === 'blend'
+                        ? 'Your Blended Recommendations'
+                        : query.trim()
+                          ? `Results for "${query.trim()}"`
+                          : 'Browsing Catalog'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
+                    Showing {visibleResults.length} of {totalResults} matching titles
+                  </p>
+                </div>
+                {mode === 'search' && (
+                  <button
+                    type="button"
+                    onClick={handleLogoClick}
+                    className="text-xs font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-accent-400"
+                  >
+                    ← Back to Discover
+                  </button>
+                )}
+              </div>
+
+              {visibleResults.length === 0 && !baseComic ? (
+                <div className="rounded-3xl border border-dashed border-neutral-300 dark:border-neutral-700 p-12 text-center space-y-2">
+                  <p className="font-bold text-neutral-700 dark:text-neutral-300">
+                    No matching titles found
+                  </p>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                    Try broadening your keywords or resetting active filters.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="mt-2 px-4 py-2 rounded-xl text-xs font-bold bg-accent-400 text-neutral-950 hover:bg-accent-300 transition-colors"
+                  >
+                    Reset Filters
                   </button>
                 </div>
-                
-                <div className="flex items-center justify-between">
-                  
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                  {mode === 'similar' && baseComic && (
+                    <MangaCard
+                      key={`base-${baseComic.id}`}
+                      comic={baseComic}
+                      isBase
+                      isFavorite={favoriteIds.has(baseComic.id)}
+                      onClick={(c) => {
+                        setSelectedComic(c);
+                        setShowModal(true);
+                      }}
+                      onToggleFavorite={toggleFavorite}
+                    />
+                  )}
+                  {visibleResults.map((comic) => (
+                    <MangaCard
+                      key={comic.id}
+                      comic={comic}
+                      isFavorite={favoriteIds.has(comic.id)}
+                      showMatchBadge={comic.matchScore != null}
+                      onClick={(c) => {
+                        setSelectedComic(c);
+                        setShowModal(true);
+                      }}
+                      onToggleFavorite={toggleFavorite}
+                      onFindSimilar={handleFindSimilarFromComic}
+                      onHide={hideManga}
+                    />
+                  ))}
                 </div>
-                
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center">
-                    <button
-                      type="button"
-                      onClick={() => setShowAdult(!showAdult)}
-                      className={`relative inline-flex h-6 w-11 sm:h-6 sm:w-11 items-center rounded-full transition-colors duration-300 ease-in-out focus:outline-none cursor-pointer flex-shrink-0 ${
-                        showAdult 
-                          ? 'bg-gradient-to-r from-accent-500 to-accent-600' 
-                          : 'bg-neutral-300 dark:bg-neutral-600'
-                      }`}
-                      style={{ minWidth: '2.75rem', minHeight: '1.5rem' }}
-                      aria-pressed={showAdult}
-                      aria-describedby="adult-content-help"
-                    >
-                      <span 
-                        className={`inline-block h-4 w-4 sm:h-4 sm:w-4 transform rounded-full bg-black shadow-lg transition-transform duration-300 ease-in-out flex-shrink-0 ${
-                          showAdult ? 'translate-x-6 sm:translate-x-6' : 'translate-x-1 sm:translate-x-1'
-                        }`} 
-                        style={{ minWidth: '1rem', minHeight: '1rem' }}
-                      />
-                    </button>
-                    <label 
-                      onClick={() => setShowAdult(!showAdult)} 
-                      className="ml-3 text-sm text-neutral-600 dark:text-neutral-400 cursor-pointer select-none"
-                    >
-                      Include adult content (18+)
-                    </label>
-                  </div>
-                  
-                  <div id="search-help" className="text-xs text-neutral-500 dark:text-neutral-400">
-                    {searchMode === 'search'
-                      ? 'Be specific about themes, genres, or story elements you want in your recommendations'
-                      : 'Enter the exact title of a manga you like to find similar recommendations'}
-                  </div>
-                </div>
-              </form>
-          </div>
+              )}
 
-          {error && (
-            <div className="mb-8">
-              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 flex items-center shadow-sm">
-                <svg className="w-5 h-5 text-red-500 mr-3 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                </svg>
-                <p className="text-red-700 dark:text-red-300">{error}</p>
-              </div>
-            </div>
-          )}
-
-          {results.length > 0 && (
-            <div className="space-y-6">
-              <div className="text-center">
-                <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2">
-                  {searchMode === 'search' 
-                    ? `Found ${results.length} comic${results.length !== 1 ? 's' : ''}`
-                    : `Found ${Math.max(0, results.length - 1)} similar manga${results.length - 1 !== 1 ? 's' : ''}`
-                  }
-                </h2>
-                <p className="text-neutral-600 dark:text-neutral-400">
-                  {searchMode === 'search' 
-                    ? 'Click on any comic to see more details'
-                    : 'Similar manga based on your selection. Click to view details or give feedback!'
-                  }
-                </p>
-              </div>
-              
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 justify-items-center">
-                {results.map((comic, index) => (
-                  <article 
-                    key={createUniqueKey(comic, index)} 
-                    className="w-full max-w-[180px] sm:max-w-[200px] md:max-w-[220px] lg:max-w-[240px] bg-white dark:bg-neutral-800 rounded-xl shadow-lg hover:shadow-2xl transform-gpu hover:-translate-y-1 transition-all duration-300 border border-accent-200 dark:border-accent-800 cursor-pointer group overflow-hidden hover:border-accent-400 dark:hover:border-accent-600"
-                    onClick={() => handleComicClick(comic)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleComicClick(comic);
-                      }
-                    }}
-                    aria-label={`View details for ${comic.title}`}
+              {hasMore && (
+                <div className="flex justify-center pt-4">
+                  <button
+                    type="button"
+                    disabled={loadingMore}
+                    onClick={handleLoadMore}
+                    className="px-7 py-3 rounded-xl font-bold text-sm bg-neutral-900 text-accent-400 hover:bg-neutral-800 dark:bg-accent-400 dark:text-neutral-950 dark:hover:bg-accent-300 disabled:opacity-50 transition-colors shadow-sm"
                   >
-                    <div className="relative w-full aspect-[3/4] overflow-hidden rounded-xl bg-neutral-100 dark:bg-neutral-900">
-                      <Image
-                        src={comic.cover}
-                        alt={`Cover image for ${comic.title}`}
-                        fill
-                        className="object-cover object-center transition-transform duration-300"
-                        sizes="(max-width: 640px) 180px, (max-width: 768px) 200px, (max-width: 1024px) 220px, 240px"
-                        onError={(e) => {
-                          const img = e.target as HTMLImageElement;
-                          const triedFallback = img.dataset.fallbackTried === '1';
-                          const triedPlaceholder = img.dataset.placeholderTried === '1';
-                          if (!triedFallback) {
-                            img.dataset.fallbackTried = '1';
-                            const medium = img.src.includes('/cover/large/')
-                              ? img.src.replace('/cover/large/', '/cover/medium/')
-                              : img.src.replace('/large/', '/medium/');
-                            img.src = medium;
-                          } else if (!triedPlaceholder) {
-                            img.dataset.placeholderTried = '1';
-                            img.src = '/placeholder-comic.jpg';
-                          }
-                        }}
-                      />
-                      <div className={`absolute bottom-3 right-3 rounded-full px-3 py-1 shadow-lg ${
-                        searchMode === 'similar' && index === 0 && comic.score === 100 
-                          ? 'bg-gradient-to-r from-green-500 to-green-400'
-                          : 'bg-gradient-to-r from-accent-500 to-accent-400'
-                      }`}>
-                        <span className={`font-bold text-sm ${
-                          searchMode === 'similar' && index === 0 && comic.score === 100 
-                            ? 'text-white' 
-                            : 'text-black'
-                        }`}>
-                          {searchMode === 'similar' && index === 0 && comic.score === 100 
-                            ? 'Base' 
-                            : `${comic.score.toFixed(1)}%`
-                          }
-                        </span>
-                      </div>
-                    </div>
-                    
-                    <div className="p-3">
-                      <h3 className="font-bold text-base mb-2 text-neutral-900 dark:text-white line-clamp-2 group-hover:text-accent-600 dark:group-hover:text-accent-400 transition-colors">
-                        {comic.title}
-                      </h3>
-                      
-                      <div className="mt-2 flex items-center space-x-2">
-                        <div className="w-2 h-2 bg-accent-600 rounded-full"></div>
-                        <span className="text-xs text-neutral-500 dark:text-neutral-400">Available</span>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {loading && (
-            <div className="flex justify-center items-center py-16">
-              <LoadingSpinner />
-            </div>
+                    {loadingMore ? 'Loading more...' : 'Load More'}
+                  </button>
+                </div>
+              )}
+            </section>
           )}
         </main>
 
-        {showModal && selectedComic && (
-          <div className="fixed inset-0 z-50 overflow-y-auto">
-            <div 
-              className="fixed inset-0 bg-black bg-opacity-50 transition-opacity animate-in fade-in duration-300"
-              onClick={closeModal}
-            ></div>
-            <div className="flex min-h-full items-center justify-center p-4">
-              <div className="relative w-full max-w-4xl bg-white dark:bg-neutral-800 rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-accent-200 dark:border-accent-800">
-                <button
-                  onClick={closeModal}
-                  className="absolute top-4 right-4 z-10 p-2 bg-white dark:bg-neutral-800 rounded-full shadow-lg hover:bg-accent-50 dark:hover:bg-accent-900 transition-colors border border-accent-200 dark:border-accent-700"
-                  aria-label="Close modal"
-                >
-                  <svg className="w-6 h-6 text-neutral-600 dark:text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-0">
-                  <div className="relative h-96 lg:h-full min-h-[400px]">
-                    <Image
-                      src={selectedComic.cover}
-                      alt={`Cover image for ${selectedComic.title}`}
-                      fill
-                      className="object-cover"
-                      sizes="(max-width: 1024px) 100vw, 50vw"
-                      onError={(e) => {
-                        const img = e.target as HTMLImageElement;
-                        const triedFallback = img.dataset.fallbackTried === '1';
-                        const triedPlaceholder = img.dataset.placeholderTried === '1';
-                        if (!triedFallback) {
-                          img.dataset.fallbackTried = '1';
-                          const medium = img.src.includes('/cover/large/')
-                            ? img.src.replace('/cover/large/', '/cover/medium/')
-                            : img.src.replace('/large/', '/medium/');
-                          img.src = medium;
-                        } else if (!triedPlaceholder) {
-                          img.dataset.placeholderTried = '1';
-                          img.src = '/placeholder-comic.jpg';
-                        }
-                      }}
-                    />
-                    <div className={`absolute top-4 left-4 rounded-full px-4 py-2 shadow-lg ${
-                      searchMode === 'similar' && selectedComic.id === baseComic?.id
-                        ? 'bg-gradient-to-r from-green-500 to-green-400'
-                        : 'bg-gradient-to-r from-accent-500 to-accent-400'
-                    }`}>
-                      <span className={`font-bold text-lg ${
-                        searchMode === 'similar' && selectedComic.id === baseComic?.id
-                          ? 'text-white'
-                          : 'text-black'
-                      }`}>
-                        {searchMode === 'similar' && selectedComic.id === baseComic?.id
-                          ? 'Base Manga'
-                          : `${selectedComic.score.toFixed(1)}% Match`
-                        }
-                      </span>
-                    </div>
-                  </div>
-                  <div className="p-8 flex flex-col justify-center">
-                    <h1 className="text-3xl font-bold text-neutral-900 dark:text-white mb-4">
-                      {selectedComic.title}
-                    </h1>
-                    <div className="mb-6">
-                      <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">Description</h3>
-                      <p className="text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                        {selectedComic.desc}
-                      </p>
-                    </div>
-                    <div className="mb-6">
-                      <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">Match Score</h3>
-                      <div className="flex items-center space-x-4">
-                        <div className="flex-1 bg-neutral-200 dark:bg-neutral-700 rounded-full h-3">
-                          <div 
-                            className={`h-3 rounded-full transition-all duration-1000 ${
-                              searchMode === 'similar' && selectedComic.id === baseComic?.id
-                                ? 'bg-gradient-to-r from-green-400 to-green-500'
-                                : 'bg-gradient-to-r from-accent-400 to-accent-500'
-                            }`}
-                            style={{ width: `${selectedComic.score}%` }}
-                          ></div>
-                        </div>
-                        <span className="text-2xl font-bold text-white">
-                          {searchMode === 'similar' && selectedComic.id === baseComic?.id
-                            ? 'Base'
-                            : `${selectedComic.score.toFixed(1)}%`
-                          }
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mb-6">
-                      <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">Was this helpful?</h3>
-                      <div className="flex items-center space-x-3">
-                        <button
-                          onClick={() => handleFeedback(selectedComic.id, 'good')}
-                          className={`px-3 py-2 rounded-full transition-all duration-200 ${feedbackStatus[selectedComic.id] === 'good' ? 'bg-green-500 text-white' : 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50'}`}
-                          aria-label="Good recommendation"
-                        >
-                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                            <path fillRule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clipRule="evenodd" />
-                          </svg>
-                        </button>
-                        <button
-                          onClick={() => handleFeedback(selectedComic.id, 'bad')}
-                          className={`px-3 py-2 rounded-full transition-all duration-200 ${feedbackStatus[selectedComic.id] === 'bad' ? 'bg-red-500 text-white' : 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50'}`}
-                          aria-label="Poor recommendation"
-                        >
-                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                            <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex space-x-4">
-                      <a
-                        href={selectedComic.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 bg-gradient-to-r from-accent-600 to-accent-700 hover:from-accent-700 hover:to-accent-800 text-white font-semibold py-3 px-6 rounded-lg text-center transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-offset-2 shadow-lg"
-                      >
-                        View on Source
-                      </a>
-                      <button
-                        onClick={closeModal}
-                        className="px-6 py-3 border border-accent-300 dark:border-accent-700 text-accent-700 dark:text-accent-300 font-semibold rounded-lg hover:bg-accent-50 dark:hover:bg-accent-900 transition-colors focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-offset-2"
-                      >
-                        Close
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        <MangaModal
+          comic={selectedComic}
+          isOpen={showModal}
+          onClose={() => setShowModal(false)}
+          onSelectComic={(next) => setSelectedComic(next)}
+          onFindSimilar={handleFindSimilarFromComic}
+          onAddToBlend={handleAddToBlend}
+          onGenreClick={handleGenreClick}
+          libraryEntry={selectedComic ? library[selectedComic.id] : undefined}
+          onSetStatus={setStatus}
+          onToggleFavorite={toggleFavorite}
+          feedbackValue={selectedComic ? feedbackMap[selectedComic.id] : undefined}
+          onFeedback={handleFeedback}
+          onHide={hideManga}
+          showAdult={filters.showAdult}
+          isBase={Boolean(mode === 'similar' && selectedComic && baseComic && selectedComic.id === baseComic.id)}
+        />
       </div>
     </ErrorBoundary>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 text-neutral-500">
+          Loading ComicSurge...
+        </div>
+      }
+    >
+      <ComicSurgeApp />
+    </Suspense>
   );
 }

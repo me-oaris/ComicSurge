@@ -5,14 +5,11 @@
 @layer base {
   html {
     font-family: var(--font-inter), system-ui, sans-serif;
-  }
-  
-  body {
-    @apply bg-gray-900 text-white;
-  }
-  
-  * {
     scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100 antialiased transition-colors duration-200;
   }
 }
 
@@ -21,154 +18,75 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
-  
+
   .hide-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  
-  html, body {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  
-  html::-webkit-scrollbar, body::-webkit-scrollbar {
-    display: none;
-  }
-  
+
   .line-clamp-2 {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  
+
   .line-clamp-3 {
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  
-  .glow-text {
-    text-shadow: 0 0 10px currentColor, 0 0 20px currentColor, 0 0 40px currentColor;
+
+  .cs-backdrop-glow {
+    background-image:
+      radial-gradient(ellipse 65% 38% at 50% -10%, rgba(244, 221, 26, 0.22), transparent 70%),
+      radial-gradient(ellipse 40% 30% at 88% 12%, rgba(212, 216, 90, 0.14), transparent 70%);
   }
-  
-  .glow-primary {
-    box-shadow: 0 0 20px rgba(235, 241, 156, 0.5), 0 0 40px rgba(235, 241, 156, 0.3);
+
+  .dark .cs-backdrop-glow {
+    background-image:
+      radial-gradient(ellipse 65% 38% at 50% -10%, rgba(244, 221, 26, 0.13), transparent 70%),
+      radial-gradient(ellipse 40% 30% at 88% 12%, rgba(235, 241, 156, 0.08), transparent 70%);
   }
-  
-  .glow-accent {
-    box-shadow: 0 0 20px rgba(235, 241, 156, 0.5), 0 0 40px rgba(235, 241, 156, 0.3);
-  }
-  
-  .animated-bg {
-    background: linear-gradient(-45deg, #fefce8, #fdf9c4, #fbf28c, #f8e94a);
-    background-size: 400% 400%;
-    animation: gradientShift 15s ease infinite;
-  }
-  
-  @keyframes gradientShift {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
-  }
-  
-  .float {
-    animation: float 6s ease-in-out infinite;
-  }
-  
-  @keyframes float {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-20px); }
-  }
-  
-  .pulse-glow {
-    animation: pulseGlow 2s ease-in-out infinite alternate;
-  }
-  
-  @keyframes pulseGlow {
-    from { box-shadow: 0 0 20px rgba(181, 202, 141, 0.4); }
-    to { box-shadow: 0 0 30px rgba(181, 202, 141, 0.8), 0 0 40px rgba(181, 202, 141, 0.4); }
-  }
-  
-  .shimmer {
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+
+  .skeleton {
+    background: linear-gradient(90deg, rgba(161, 161, 170, 0.16) 25%, rgba(161, 161, 170, 0.30) 50%, rgba(161, 161, 170, 0.16) 75%);
     background-size: 200% 100%;
-    animation: shimmer 2s infinite;
+    animation: cs-shimmer 1.4s ease-in-out infinite;
   }
-  
-  @keyframes shimmer {
-    0% { background-position: -200% 0; }
-    100% { background-position: 200% 0; }
+
+  .dark .skeleton {
+    background: linear-gradient(90deg, rgba(63, 63, 70, 0.38) 25%, rgba(82, 82, 91, 0.52) 50%, rgba(63, 63, 70, 0.38) 75%);
+    background-size: 200% 100%;
+    animation: cs-shimmer 1.4s ease-in-out infinite;
   }
-  
-  .glass {
-    background: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-  }
-  
-  .neon-border {
-    border: 2px solid transparent;
-    background: linear-gradient(45deg, #f4dd1a, #ebf19c) border-box;
-    border-radius: 10px;
-    position: relative;
-  }
-  
-  .neon-border::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    padding: 2px;
-    background: linear-gradient(45deg, #f4dd1a, #ebf19c);
-    border-radius: inherit;
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask-composite: exclude;
+
+  @keyframes cs-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
   }
 }
 
-@layer components {
-  .gradient-text {
-    @apply bg-gradient-to-r from-accent-600 to-accent-700 bg-clip-text text-transparent;
-  }
-  
-  .glass-effect {
-    @apply bg-white/10 backdrop-blur-sm border border-white/20;
-  }
-  
-  .primary-gradient {
-    @apply bg-gradient-to-r from-accent-600 to-accent-700;
-  }
-  
-  .primary-gradient-hover {
-    @apply hover:from-accent-700 hover:to-accent-800;
-  }
-  
-  .accent-gradient {
-    @apply bg-gradient-to-r from-accent-400 to-accent-500;
-  }
-  
-  .toggle-switch {
-    @apply relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-300 ease-in-out focus:outline-none cursor-pointer;
-  }
-  
-  .toggle-switch.checked {
-    @apply bg-gradient-to-r from-accent-500 to-accent-600;
-  }
-  
-  .toggle-switch.unchecked {
-    @apply bg-neutral-300 dark:bg-neutral-600;
-  }
-  
-  .toggle-switch-thumb {
-    @apply inline-block h-4 w-4 transform rounded-full bg-black shadow-lg transition-transform duration-300 ease-in-out;
-  }
-  
-  .toggle-switch-thumb.checked {
-    @apply translate-x-6;
-  }
-  
-  .toggle-switch-thumb.unchecked {
-    @apply translate-x-1;
-  }
+/* Crisp custom scrollbars for catalog shelves & modals */
+.cs-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(161, 161, 170, 0.45) transparent;
+}
+
+.cs-scrollbar::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.cs-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cs-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(161, 161, 170, 0.45);
+  border-radius: 9999px;
+}
+
+.cs-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(212, 216, 90, 0.75);
 }

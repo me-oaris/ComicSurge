@@ -1,14 +1,74 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
-import styles from './MangaAutocomplete.module.css';
+import type { MangaSuggestion } from '@/types/manga';
 
-interface MangaSuggestion {
-  id: number;
-  title: string;
-  cover: string;
-  matchedOn?: string; // The text that matched (could be from synonyms or other titles)
+interface SuggestionRowProps {
+  suggestion: MangaSuggestion;
+  isActive: boolean;
+  onMouseEnter: () => void;
+  onClick: () => void;
+}
+
+function SuggestionRow({ suggestion, isActive, onMouseEnter, onClick }: SuggestionRowProps) {
+  const [imgSrc, setImgSrc] = useState(suggestion.cover || '/placeholder-comic.svg');
+
+  useEffect(() => {
+    setImgSrc(suggestion.cover || '/placeholder-comic.svg');
+  }, [suggestion.cover]);
+
+  return (
+    <li
+      role="option"
+      aria-selected={isActive}
+      onMouseEnter={onMouseEnter}
+      onMouseDown={(e) => {
+        // Prevent input blur before click registers
+        e.preventDefault();
+        onClick();
+      }}
+      className={`px-3.5 py-2.5 cursor-pointer transition-colors flex items-center gap-3 ${
+        isActive
+          ? 'bg-accent-400/20 dark:bg-accent-400/15'
+          : 'hover:bg-neutral-100 dark:hover:bg-neutral-800/80'
+      }`}
+    >
+      <div className="flex-shrink-0 relative w-10 h-14 rounded-md overflow-hidden bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700">
+        <Image
+          src={imgSrc}
+          alt={suggestion.title}
+          fill
+          className="object-cover"
+          sizes="40px"
+          onError={() => setImgSrc('/placeholder-comic.svg')}
+        />
+      </div>
+      <div className="flex-grow min-w-0">
+        <div className="font-semibold text-sm text-neutral-900 dark:text-white truncate">
+          {suggestion.title}
+        </div>
+        {suggestion.matchedOn && suggestion.matchedOn !== suggestion.title && (
+          <div className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+            aka {suggestion.matchedOn}
+          </div>
+        )}
+        <div className="flex items-center gap-2 mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+          {suggestion.origin && (
+            <span className="px-1.5 py-0.5 rounded bg-neutral-200/80 dark:bg-neutral-800 font-medium text-neutral-700 dark:text-neutral-300">
+              {suggestion.origin}
+            </span>
+          )}
+          {suggestion.year && <span>{suggestion.year}</span>}
+          {suggestion.score != null && suggestion.score > 0 && (
+            <span className="text-accent-700 dark:text-accent-400 font-semibold">
+              ★ {Math.round(suggestion.score)}%
+            </span>
+          )}
+        </div>
+      </div>
+    </li>
+  );
 }
 
 interface MangaAutocompleteProps {
@@ -19,9 +79,11 @@ interface MangaAutocompleteProps {
   suggestions: MangaSuggestion[];
   loading: boolean;
   className?: string;
+  inputClassName?: string;
+  autoClearOnSelect?: boolean;
 }
 
-const MangaAutocomplete = ({
+export default function MangaAutocomplete({
   value,
   onChange,
   onSelect,
@@ -29,119 +91,114 @@ const MangaAutocomplete = ({
   suggestions,
   loading,
   className = '',
-}: MangaAutocompleteProps) => {
+  inputClassName = '',
+  autoClearOnSelect = false,
+}: MangaAutocompleteProps) {
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const suggestionsRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const listboxId = useId();
 
-  // Close suggestions when clicking outside
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [suggestions]);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        inputRef.current &&
-        !inputRef.current.contains(event.target as Node) &&
-        suggestionsRef.current &&
-        !suggestionsRef.current.contains(event.target as Node)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setShowSuggestions(false);
       }
     };
-
     document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newValue = e.target.value;
-    onChange(newValue);
-    
-    // Show suggestions if there's input text
-    if (newValue.trim().length > 0) {
-      setShowSuggestions(true);
-    } else {
-      setShowSuggestions(false);
-    }
-  };
+  useEffect(() => {
+    if (activeIndex < 0 || !listRef.current) return;
+    const item = listRef.current.children[activeIndex] as HTMLElement | undefined;
+    item?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
 
-  const handleSuggestionClick = (suggestion: MangaSuggestion) => {
+  const commitSelect = (suggestion: MangaSuggestion) => {
     onSelect(suggestion);
-    onChange(suggestion.title); // Update input with the selected title
+    onChange(autoClearOnSelect ? '' : suggestion.title);
     setShowSuggestions(false);
+    setActiveIndex(-1);
   };
 
-  const handleInputFocus = () => {
-    if (value.trim().length > 0 && suggestions.length > 0) {
-      setShowSuggestions(true);
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showSuggestions || suggestions.length === 0) {
+      if (e.key === 'ArrowDown' && suggestions.length > 0) {
+        setShowSuggestions(true);
+        setActiveIndex(0);
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % suggestions.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+    } else if (e.key === 'Enter' && activeIndex >= 0 && suggestions[activeIndex]) {
+      e.preventDefault();
+      commitSelect(suggestions[activeIndex]);
+    } else if (e.key === 'Escape') {
+      setShowSuggestions(false);
+      setActiveIndex(-1);
     }
   };
 
   return (
-    <div className={`relative w-full ${className}`}>
+    <div ref={containerRef} className={`relative w-full ${className}`}>
       <input
-        ref={inputRef}
         type="text"
         value={value}
-        onChange={handleInputChange}
-        onFocus={handleInputFocus}
+        onChange={(e) => {
+          const next = e.target.value;
+          onChange(next);
+          setShowSuggestions(next.trim().length > 0);
+        }}
+        onFocus={() => {
+          if (value.trim().length > 0 && suggestions.length > 0) {
+            setShowSuggestions(true);
+          }
+        }}
+        onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        className="w-full px-6 py-4 pr-16 text-lg bg-white dark:bg-neutral-800 border border-accent-300 dark:border-accent-700 rounded-xl focus:ring-2 focus:ring-accent-500 focus:border-transparent shadow-lg transition-all duration-200 text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-400"
+        className={
+          inputClassName ||
+          'w-full px-5 py-4 pr-16 text-base sm:text-lg bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-accent-400 focus:border-transparent shadow-sm transition-all text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-400'
+        }
         aria-autocomplete="list"
+        aria-controls={listboxId}
+        aria-expanded={showSuggestions && suggestions.length > 0}
+        role="combobox"
       />
-      
-      {/* Suggestions dropdown */}
+
+      {loading && (
+        <div className="absolute right-16 top-1/2 -translate-y-1/2 pointer-events-none">
+          <div className="animate-spin h-4 w-4 border-2 border-accent-500 border-t-transparent rounded-full" />
+        </div>
+      )}
+
       {showSuggestions && suggestions.length > 0 && (
-        <div 
-          ref={suggestionsRef}
-          className={`absolute z-50 w-full mt-1 bg-white dark:bg-neutral-800 border border-accent-200 dark:border-accent-700 rounded-lg shadow-xl max-h-80 overflow-y-auto ${styles.scrollbarHide}`}
-        >
-          <ul className="py-2">
-            {suggestions.map((suggestion) => (
-              <li 
-                key={suggestion.id} 
-                onClick={() => handleSuggestionClick(suggestion)}
-                className="px-4 py-2 hover:bg-accent-50 dark:hover:bg-accent-900/30 cursor-pointer transition-colors duration-150 flex items-center"
-              >
-                <div className="flex-grow">
-                  <div className="font-medium text-neutral-900 dark:text-white">
-                    {suggestion.title}
-                  </div>
-                  {suggestion.matchedOn && suggestion.matchedOn !== suggestion.title && (
-                    <div className="text-sm text-neutral-500 dark:text-neutral-400">
-                      Matched: {suggestion.matchedOn}
-                    </div>
-                  )}
-                </div>
-                {suggestion.cover && (
-                  <div className="ml-4 flex-shrink-0 relative w-12 h-16 rounded overflow-hidden bg-neutral-100 dark:bg-neutral-700">
-                    <Image
-                      src={suggestion.cover}
-                      alt={suggestion.title}
-                      fill
-                      className="object-cover"
-                      sizes="48px"
-                      onError={(e) => {
-                        const img = e.target as HTMLImageElement;
-                        img.src = '/placeholder-comic.jpg';
-                      }}
-                    />
-                  </div>
-                )}
-              </li>
+        <div className="absolute z-50 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-2xl shadow-2xl max-h-80 overflow-y-auto cs-scrollbar">
+          <ul id={listboxId} ref={listRef} role="listbox" className="py-1.5 divide-y divide-neutral-100 dark:divide-neutral-800/70">
+            {suggestions.map((suggestion, index) => (
+              <SuggestionRow
+                key={suggestion.id}
+                suggestion={suggestion}
+                isActive={index === activeIndex}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => commitSelect(suggestion)}
+              />
             ))}
           </ul>
         </div>
       )}
-      
-      {/* Loading indicator */}
-      {loading && (
-        <div className="absolute right-14 top-1/2 transform -translate-y-1/2">
-          <div className="animate-spin h-5 w-5 border-2 border-accent-500 border-t-transparent rounded-full"></div>
-        </div>
-      )}
     </div>
   );
-};
-
-export default MangaAutocomplete;
+}

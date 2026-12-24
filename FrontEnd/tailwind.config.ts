@@ -1,6 +1,7 @@
-import type { Config } from 'tailwindcss'
+import type { Config } from 'tailwindcss';
 
 const config: Config = {
+  darkMode: 'class',
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
@@ -20,9 +21,9 @@ const config: Config = {
           400: '#f4dd1a',
           500: '#ebf19c',
           600: '#d4d85a',
-          700: '#b8bc3a',
-          800: '#969a2f',
-          900: '#7c7f29',
+          700: '#a39f1e',
+          800: '#7a7514',
+          900: '#555110',
         },
         accent: {
           50: '#fefce8',
@@ -32,25 +33,27 @@ const config: Config = {
           400: '#f4dd1a',
           500: '#ebf19c',
           600: '#d4d85a',
-          700: '#b8bc3a',
-          800: '#969a2f',
-          900: '#7c7f29',
+          700: '#a39f1e',
+          800: '#7a7514',
+          900: '#555110',
         },
         neutral: {
           50: '#fafafa',
-          100: '#f5f5f5',
-          200: '#e5e5e5',
-          300: '#d4d4d4',
-          400: '#a3a3a3',
-          500: '#737373',
-          600: '#525252',
-          700: '#404040',
-          800: '#262626',
-          900: '#171717',
-        }
+          100: '#f4f4f5',
+          200: '#e4e4e7',
+          300: '#d4d4d8',
+          400: '#a1a1aa',
+          500: '#71717a',
+          600: '#52525b',
+          700: '#3f3f46',
+          800: '#18181b',
+          900: '#111113',
+          950: '#09090b',
+        },
       },
     },
   },
   plugins: [],
-}
-export default config
+};
+
+export default config;
