@@ -57,7 +57,7 @@ export default function GuideModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-[#fafafa] dark:bg-[#09090b] shadow-2xl overflow-hidden text-left">
+      <div className="animate-modal-in relative w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-[#fafafa] dark:bg-[#09090b] shadow-2xl overflow-hidden text-left">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b border-neutral-200 dark:border-neutral-800 flex-shrink-0">
           <div className="space-y-1">

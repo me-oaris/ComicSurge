@@ -64,13 +64,13 @@
   }
 
   .animate-fade-up {
-    animation: cs-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: cs-fade-up 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   @keyframes cs-fade-up {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(14px);
     }
     to {
       opacity: 1;
@@ -80,14 +80,14 @@
 
   .animate-word-reveal {
     display: inline-block;
-    animation: cs-word-reveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: cs-word-reveal 0.78s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   @keyframes cs-word-reveal {
     from {
       opacity: 0;
-      transform: translateY(8px);
-      filter: blur(4px);
+      transform: translateY(11px);
+      filter: blur(5px);
     }
     to {
       opacity: 1;
@@ -96,9 +96,60 @@
     }
   }
 
+  .animate-word-accent {
+    display: inline-block;
+    animation: cs-word-accent 0.94s cubic-bezier(0.12, 0.96, 0.24, 1) both;
+  }
+
+  @keyframes cs-word-accent {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+  }
+
+  .animate-card-in {
+    animation: cs-card-in 0.76s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes cs-card-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.988);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .animate-modal-in {
+    animation: cs-modal-in 0.46s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes cs-modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .animate-fade-up,
-    .animate-word-reveal {
+    .animate-word-reveal,
+    .animate-word-accent,
+    .animate-card-in,
+    .animate-modal-in {
       animation: none;
     }
   }

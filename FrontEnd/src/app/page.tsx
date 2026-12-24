@@ -189,7 +189,8 @@ function ComicSurgeApp() {
       searchQuery: string,
       activeFilters: SearchFilters,
       offset = 0,
-      append = false
+      append = false,
+      options?: { saveRecent?: boolean; autoRelax?: boolean }
     ) => {
       if (append) {
         setLoadingMore(true);
@@ -201,18 +202,70 @@ function ComicSurgeApp() {
       }
 
       lastActionRef.current = { type: 'search', query: searchQuery };
-      if (!append && searchQuery.trim()) {
+      if (!append && options?.saveRecent !== false && searchQuery.trim()) {
         addRecentSearch(searchQuery.trim());
       }
 
       try {
-        const res = await api.recommend({
+        let finalFilters = activeFilters;
+        let res = await api.recommend({
           query: searchQuery,
           filters: activeFilters,
           excludeIds: hiddenIds,
           offset,
           limit: PAGE_SIZE,
         });
+
+        if (!append && options?.autoRelax && res.results.length === 0) {
+          const tiers: SearchFilters[] = [
+            { ...activeFilters, minAnilistScore: null },
+            {
+              ...activeFilters,
+              minAnilistScore: null,
+              maxChapters: null,
+              minChapters: null,
+              statuses: [],
+            },
+            {
+              ...activeFilters,
+              minAnilistScore: null,
+              maxChapters: null,
+              minChapters: null,
+              statuses: [],
+              genres: [],
+            },
+            {
+              ...activeFilters,
+              minAnilistScore: null,
+              maxChapters: null,
+              minChapters: null,
+              statuses: [],
+              genres: [],
+              origin: 'All',
+            },
+          ];
+
+          for (const candidate of tiers) {
+            const retryRes = await api.recommend({
+              query: searchQuery,
+              filters: candidate,
+              excludeIds: hiddenIds,
+              offset: 0,
+              limit: PAGE_SIZE,
+            });
+            if (retryRes.results.length > 0) {
+              res = retryRes;
+              finalFilters = candidate;
+              break;
+            }
+          }
+
+          if (finalFilters !== activeFilters) {
+            setFilters(finalFilters);
+            syncUrl('search', searchQuery, similarTitle, similarId, finalFilters);
+          }
+        }
+
         setResults((prev) => (append ? [...prev, ...res.results] : res.results));
         setTotalResults(res.total);
         setHasMore(res.has_more);
@@ -228,7 +281,7 @@ function ComicSurgeApp() {
         setLoadingMore(false);
       }
     },
-    [addRecentSearch, hiddenIds]
+    [addRecentSearch, hiddenIds, similarId, similarTitle, syncUrl]
   );
 
   const executeSimilar = useCallback(
@@ -695,7 +748,10 @@ function ComicSurgeApp() {
       setQuery(result.query);
       setFilters(result.filters);
       syncUrl('search', result.query, similarTitle, similarId, result.filters);
-      executeSearch(result.query, result.filters, 0, false);
+      executeSearch(result.query, result.filters, 0, false, {
+        saveRecent: false,
+        autoRelax: true,
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [executeSearch, markOnboarded, similarId, similarTitle, syncUrl]
