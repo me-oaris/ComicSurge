@@ -30,6 +30,57 @@ const STATUS_BUTTONS: Array<{ value: ReadingStatus; label: string }> = [
   { value: 'completed', label: 'Completed' },
 ];
 
+function RelatedCoverCard({
+  rel,
+  onClick,
+}: {
+  rel: Comic;
+  onClick: () => void;
+}) {
+  const [src, setSrc] = useState(getHighResCover(rel.coverLarge, rel.cover));
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-28 sm:w-32 flex-shrink-0 text-left group"
+    >
+      <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 group-hover:border-accent-400 transition-colors">
+        {!loaded && <div className="absolute inset-0 skeleton" aria-hidden="true" />}
+        <Image
+          src={src}
+          alt={rel.title}
+          fill
+          loading="lazy"
+          decoding="async"
+          quality={80}
+          className={`object-cover transition-opacity duration-300 ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+          sizes="160px"
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            if (src !== '/placeholder-comic.svg') {
+              setSrc('/placeholder-comic.svg');
+            } else {
+              setLoaded(true);
+            }
+          }}
+        />
+        {rel.matchScore != null && (
+          <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-accent-400 text-neutral-950">
+            {rel.matchScore.toFixed(0)}%
+          </span>
+        )}
+      </div>
+      <p className="mt-1.5 text-xs font-semibold text-neutral-800 dark:text-neutral-200 line-clamp-2 group-hover:text-accent-700 dark:group-hover:text-accent-400">
+        {rel.title}
+      </p>
+    </button>
+  );
+}
+
 export default function MangaModal({
   comic,
   isOpen,
@@ -48,23 +99,40 @@ export default function MangaModal({
   isBase = false,
 }: MangaModalProps) {
   const [detail, setDetail] = useState<ComicDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [coverSrc, setCoverSrc] = useState('/placeholder-comic.svg');
+  const [detailLoading, setDetailLoading] = useState(Boolean(isOpen && comic));
+  const [coverSrc, setCoverSrc] = useState(
+    comic ? getHighResCover(comic.coverLarge, comic.cover) : '/placeholder-comic.svg'
+  );
+  const [coverLoaded, setCoverLoaded] = useState(false);
+  const [bannerLoaded, setBannerLoaded] = useState(false);
 
   useEffect(() => {
     if (!comic || !isOpen) {
       setDetail(null);
+      setDetailLoading(false);
       return;
     }
+
+    setDetail(null);
+    setDetailLoading(true);
+    setCoverLoaded(false);
+    setBannerLoaded(false);
     setCoverSrc(getHighResCover(comic.coverLarge, comic.cover));
 
     const controller = new AbortController();
-    setDetailLoading(true);
     api
       .mangaDetail(comic.id, showAdult, controller.signal)
       .then((res) => {
-        setDetail(res);
-        setCoverSrc(getHighResCover(res.coverLarge, res.cover));
+        if (!controller.signal.aborted) {
+          setDetail(res);
+          const nextCover = getHighResCover(res.coverLarge, res.cover);
+          setCoverSrc((prev) => {
+            if (prev !== nextCover) {
+              setCoverLoaded(false);
+            }
+            return nextCover;
+          });
+        }
       })
       .catch(() => {
         // Keep base comic data if detail endpoint fails
@@ -93,13 +161,21 @@ export default function MangaModal({
 
   if (!isOpen || !comic) return null;
 
-  const active = detail ? { ...comic, ...detail } : comic;
+  // Strictly guard so a previous card's detail can NEVER flash
+  const activeDetail = detail && detail.id === comic.id ? detail : null;
+  const active = activeDetail ? { ...comic, ...activeDetail } : comic;
   const matchScore = comic.matchScore ?? null;
-  const similarItems = detail?.similar ?? [];
+  const similarItems = activeDetail?.similar ?? [];
   const isFav = libraryEntry?.favorite ?? false;
+  const hasDesc = Boolean(active.desc && active.desc !== 'No description available.');
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
       <div
         className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
         onClick={onClose}
@@ -118,16 +194,20 @@ export default function MangaModal({
             </svg>
           </button>
 
-          {/* Optional banner header */}
+          {/* Optional banner header with shimmer */}
           {active.bannerImage ? (
             <div className="relative h-32 sm:h-44 w-full bg-neutral-900 overflow-hidden">
+              {!bannerLoaded && <div className="absolute inset-0 skeleton" aria-hidden="true" />}
               <Image
                 src={active.bannerImage}
                 alt=""
                 fill
-                quality={90}
-                className="object-cover opacity-55"
+                quality={85}
+                className={`object-cover transition-opacity duration-300 ${
+                  bannerLoaded ? 'opacity-55' : 'opacity-0'
+                }`}
                 sizes="100vw"
+                onLoad={() => setBannerLoaded(true)}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-neutral-900 via-transparent to-black/30" />
             </div>
@@ -140,14 +220,24 @@ export default function MangaModal({
               {/* Cover Column */}
               <div className="flex-shrink-0 mx-auto md:mx-0 w-44 sm:w-52">
                 <div className="relative aspect-[3/4] rounded-2xl overflow-hidden shadow-2xl border-2 border-white dark:border-neutral-800 bg-neutral-200 dark:bg-neutral-800">
+                  {!coverLoaded && <div className="absolute inset-0 skeleton" aria-hidden="true" />}
                   <Image
                     src={coverSrc}
                     alt={`Cover for ${active.title}`}
                     fill
-                    quality={95}
-                    className="object-cover"
-                    sizes="(max-width: 768px) 240px, 320px"
-                    onError={() => setCoverSrc('/placeholder-comic.svg')}
+                    quality={90}
+                    className={`object-cover transition-opacity duration-300 ${
+                      coverLoaded ? 'opacity-100' : 'opacity-0'
+                    }`}
+                    sizes="(max-width: 768px) 220px, 280px"
+                    onLoad={() => setCoverLoaded(true)}
+                    onError={() => {
+                      if (coverSrc !== '/placeholder-comic.svg') {
+                        setCoverSrc('/placeholder-comic.svg');
+                      } else {
+                        setCoverLoaded(true);
+                      }
+                    }}
                   />
                   {(isBase || matchScore != null) && (
                     <div
@@ -241,17 +331,19 @@ export default function MangaModal({
                     )}
                   </div>
 
-                  {active.authors && active.authors.length > 0 && (
+                  {active.authors && active.authors.length > 0 ? (
                     <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2.5">
                       Creators:{' '}
                       <span className="font-medium text-neutral-800 dark:text-neutral-200">
                         {active.authors.join(', ')}
                       </span>
                     </p>
-                  )}
+                  ) : detailLoading && !activeDetail ? (
+                    <div className="h-3.5 w-44 rounded skeleton mt-3" aria-hidden="true" />
+                  ) : null}
                 </div>
 
-                {/* Match Score bar (fixed light/dark contrast!) */}
+                {/* Match Score bar */}
                 {matchScore != null && !isBase && (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-semibold">
@@ -269,18 +361,26 @@ export default function MangaModal({
                   </div>
                 )}
 
-                {/* Synopsis */}
+                {/* Synopsis (with skeleton fallback while hydrating) */}
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
                     Synopsis
                   </h3>
-                  <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-line max-h-48 overflow-y-auto pr-1 cs-scrollbar">
-                    {active.desc}
-                  </p>
+                  {detailLoading && !hasDesc ? (
+                    <div className="space-y-2 py-1" aria-hidden="true">
+                      <div className="h-3.5 w-full rounded skeleton" />
+                      <div className="h-3.5 w-11/12 rounded skeleton" />
+                      <div className="h-3.5 w-4/5 rounded skeleton" />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-line max-h-48 overflow-y-auto pr-1 cs-scrollbar">
+                      {active.desc}
+                    </p>
+                  )}
                 </div>
 
                 {/* Genres & Tags */}
-                {(active.genres?.length || active.tags?.length) ? (
+                {(active.genres?.length || active.tags?.length || (detailLoading && !activeDetail)) ? (
                   <div className="space-y-2">
                     {active.genres && active.genres.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
@@ -299,7 +399,7 @@ export default function MangaModal({
                         ))}
                       </div>
                     )}
-                    {active.tags && active.tags.length > 0 && (
+                    {active.tags && active.tags.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5">
                         {active.tags.slice(0, 10).map((t) => (
                           <span
@@ -310,7 +410,13 @@ export default function MangaModal({
                           </span>
                         ))}
                       </div>
-                    )}
+                    ) : detailLoading && !activeDetail ? (
+                      <div className="flex flex-wrap gap-1.5" aria-hidden="true">
+                        {Array.from({ length: 4 }).map((_, idx) => (
+                          <div key={idx} className="h-5 w-16 rounded-md skeleton" />
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -417,8 +523,8 @@ export default function MangaModal({
                 <h3 className="text-sm font-bold text-neutral-900 dark:text-white mb-3">
                   You Might Also Like
                 </h3>
-                {detailLoading && similarItems.length === 0 ? (
-                  <div className="flex gap-3 overflow-hidden">
+                {detailLoading && !activeDetail ? (
+                  <div className="flex gap-3 overflow-hidden" aria-hidden="true">
                     {Array.from({ length: 6 }).map((_, i) => (
                       <div key={i} className="w-28 flex-shrink-0">
                         <div className="aspect-[3/4] rounded-xl skeleton" />
@@ -429,31 +535,11 @@ export default function MangaModal({
                 ) : (
                   <div className="flex gap-3 overflow-x-auto pb-2 cs-scrollbar">
                     {similarItems.map((rel) => (
-                      <button
+                      <RelatedCoverCard
                         key={rel.id}
-                        type="button"
+                        rel={rel}
                         onClick={() => onSelectComic(rel)}
-                        className="w-28 sm:w-32 flex-shrink-0 text-left group"
-                      >
-                        <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 group-hover:border-accent-400 transition-colors">
-                          <Image
-                            src={getHighResCover(rel.coverLarge, rel.cover)}
-                            alt={rel.title}
-                            fill
-                            quality={85}
-                            className="object-cover"
-                            sizes="160px"
-                          />
-                          {rel.matchScore != null && (
-                            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-accent-400 text-neutral-950">
-                              {rel.matchScore.toFixed(0)}%
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1.5 text-xs font-semibold text-neutral-800 dark:text-neutral-200 line-clamp-2 group-hover:text-accent-700 dark:group-hover:text-accent-400">
-                          {rel.title}
-                        </p>
-                      </button>
+                      />
                     ))}
                   </div>
                 )}

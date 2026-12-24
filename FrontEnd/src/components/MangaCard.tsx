@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { useInView } from '@/hooks/useInView';
 import { getHighResCover } from '@/lib/images';
 import type { Comic } from '@/types/manga';
 
@@ -43,13 +44,16 @@ export default function MangaCard({
   showMatchBadge = true,
   compact = false,
 }: MangaCardProps) {
+  const { ref: cardRef, inView } = useInView<HTMLElement>('200px 120px');
   const preferredCover = getHighResCover(comic.coverLarge, comic.cover);
   const [imgSrc, setImgSrc] = useState(preferredCover);
   const [triedFallback, setTriedFallback] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setImgSrc(getHighResCover(comic.coverLarge, comic.cover));
     setTriedFallback(false);
+    setLoaded(false);
   }, [comic.coverLarge, comic.cover]);
 
   const matchVal = comic.matchScore ?? (showMatchBadge ? comic.score : null);
@@ -59,6 +63,7 @@ export default function MangaCard({
 
   return (
     <article
+      ref={cardRef}
       className={`group flex flex-col bg-white dark:bg-neutral-900 rounded-2xl border overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${
         isBase
           ? 'border-emerald-500/70 ring-1 ring-emerald-500/30'
@@ -76,22 +81,32 @@ export default function MangaCard({
       aria-label={`View details for ${comic.title}`}
     >
       <div className="relative w-full aspect-[3/4] overflow-hidden bg-neutral-200 dark:bg-neutral-800">
-        <Image
-          src={imgSrc}
-          alt={`Cover for ${comic.title}`}
-          fill
-          quality={90}
-          className="object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
-          sizes={compact ? '(max-width: 640px) 180px, 220px' : '(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 280px'}
-          onError={() => {
-            if (!triedFallback && comic.cover && comic.cover !== imgSrc) {
-              setTriedFallback(true);
-              setImgSrc(comic.cover);
-            } else if (imgSrc !== '/placeholder-comic.svg') {
-              setImgSrc('/placeholder-comic.svg');
-            }
-          }}
-        />
+        {!loaded && <div className="absolute inset-0 skeleton" aria-hidden="true" />}
+        {inView && (
+          <Image
+            src={imgSrc}
+            alt={`Cover for ${comic.title}`}
+            fill
+            loading="lazy"
+            decoding="async"
+            quality={80}
+            className={`object-cover object-center transition-all duration-300 group-hover:scale-[1.03] ${
+              loaded ? 'opacity-100' : 'opacity-0'
+            }`}
+            sizes={compact ? '178px' : '(max-width: 640px) 46vw, (max-width: 1024px) 25vw, 240px'}
+            onLoad={() => setLoaded(true)}
+            onError={() => {
+              if (!triedFallback && comic.cover && comic.cover !== imgSrc) {
+                setTriedFallback(true);
+                setImgSrc(comic.cover);
+              } else if (imgSrc !== '/placeholder-comic.svg') {
+                setImgSrc('/placeholder-comic.svg');
+              } else {
+                setLoaded(true);
+              }
+            }}
+          />
+        )}
 
         <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/65 via-black/25 to-transparent pointer-events-none" />
         <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />

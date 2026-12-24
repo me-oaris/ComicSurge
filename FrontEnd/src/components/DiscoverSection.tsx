@@ -87,7 +87,7 @@ function Shelf({
   if (visible.length === 0) return null;
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-3 cv-auto">
       <div>
         <h2 className="text-lg sm:text-xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-2">
           <span className="inline-block w-1.5 h-5 rounded-full bg-accent-400" />

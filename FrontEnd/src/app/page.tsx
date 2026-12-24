@@ -886,9 +886,13 @@ function ComicSurgeApp() {
         </main>
 
         <MangaModal
+          key={showModal && selectedComic ? selectedComic.id : 'closed'}
           comic={selectedComic}
           isOpen={showModal}
-          onClose={() => setShowModal(false)}
+          onClose={() => {
+            setShowModal(false);
+            setSelectedComic(null);
+          }}
           onSelectComic={(next) => setSelectedComic(next)}
           onFindSimilar={handleFindSimilarFromComic}
           onAddToBlend={handleAddToBlend}

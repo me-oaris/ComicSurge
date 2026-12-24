@@ -37,6 +37,11 @@
     overflow: hidden;
   }
 
+  .cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: 1px 320px;
+  }
+
   .cs-backdrop-glow {
     background-image:
       radial-gradient(ellipse 65% 38% at 50% -10%, rgba(244, 221, 26, 0.22), transparent 70%),
