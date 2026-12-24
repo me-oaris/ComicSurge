@@ -153,6 +153,55 @@
       animation: none;
     }
   }
+
+  /* Subtle backlit light-source hover (replaces harsh yellow hover borders) */
+  .cs-hover-light {
+    transition:
+      border-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .cs-hover-light:hover {
+    border-color: rgba(113, 113, 122, 0.32);
+    box-shadow:
+      0 6px 20px -6px rgba(15, 15, 20, 0.14),
+      0 0 22px -6px rgba(212, 160, 20, 0.2);
+  }
+
+  .dark .cs-hover-light:hover {
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 10px 28px -8px rgba(0, 0, 0, 0.72),
+      0 0 28px -6px rgba(250, 204, 21, 0.22),
+      0 0 12px -4px rgba(255, 255, 255, 0.08);
+  }
+
+  .cs-hover-light-sm {
+    transition:
+      border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .cs-hover-light-sm:hover {
+    border-color: rgba(113, 113, 122, 0.3);
+    box-shadow:
+      0 4px 14px -4px rgba(15, 15, 20, 0.12),
+      0 0 16px -4px rgba(212, 160, 20, 0.18);
+  }
+
+  .dark .cs-hover-light-sm:hover {
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 6px 18px -6px rgba(0, 0, 0, 0.65),
+      0 0 20px -4px rgba(250, 204, 21, 0.2),
+      0 0 8px -2px rgba(255, 255, 255, 0.08);
+  }
 }
 
 /* Crisp custom scrollbars for catalog shelves & modals */

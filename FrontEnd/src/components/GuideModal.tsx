@@ -133,7 +133,7 @@ export default function GuideModal({
                     <button
                       type="button"
                       onClick={() => onBrowseFormat(item.originValue, item.starterQuery)}
-                      className="self-start px-3.5 py-1.5 rounded-full text-xs font-semibold border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 hover:border-accent-400 hover:text-accent-700 dark:hover:text-accent-400 transition-colors whitespace-nowrap"
+                      className="self-start px-3.5 py-1.5 rounded-full text-xs font-semibold border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 cs-hover-light-sm hover:text-accent-700 dark:hover:text-accent-400 whitespace-nowrap"
                     >
                       Browse {item.name} →
                     </button>

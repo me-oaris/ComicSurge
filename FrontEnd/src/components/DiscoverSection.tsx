@@ -98,7 +98,7 @@ function Shelf({
           {subtitle}
         </p>
       </div>
-      <HorizontalRail className="gap-5 py-1" fadeBg="page" ariaLabel={title}>
+      <HorizontalRail className="gap-5 py-3 -my-2" fadeBg="page" ariaLabel={title} arrowTopClass="top-[148px] -translate-y-1/2">
         {visible.map((comic) => (
           <MangaCard
             key={comic.id}
@@ -146,7 +146,7 @@ export default function DiscoverSection({
               key={preset.id}
               type="button"
               onClick={() => onPresetClick(preset)}
-              className="text-left p-5 rounded-2xl bg-white dark:bg-neutral-900/90 border border-neutral-200/80 dark:border-neutral-800/90 hover:border-accent-500 dark:hover:border-accent-400 transition-all hover:-translate-y-0.5 hover:shadow-md group"
+              className="text-left p-5 rounded-2xl bg-white dark:bg-neutral-900/90 border border-neutral-200/80 dark:border-neutral-800/90 cs-hover-light hover:-translate-y-0.5 group"
             >
               <div className="font-bold text-sm sm:text-base text-neutral-900 dark:text-white group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors flex items-center justify-between gap-2">
                 <span>{preset.label}</span>

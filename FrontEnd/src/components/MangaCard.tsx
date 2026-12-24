@@ -64,10 +64,10 @@ export default function MangaCard({
   return (
     <article
       ref={cardRef}
-      className={`group flex flex-col bg-white dark:bg-neutral-900 rounded-2xl border overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${
+      className={`group flex flex-col bg-white dark:bg-neutral-900 rounded-2xl border overflow-hidden cursor-pointer hover:-translate-y-1 ${
         isBase
-          ? 'border-emerald-500/70 ring-1 ring-emerald-500/30'
-          : 'border-neutral-200 dark:border-neutral-800 hover:border-accent-500/70 dark:hover:border-accent-400/60'
+          ? 'border-emerald-500/70 ring-1 ring-emerald-500/30 transition-all duration-200'
+          : 'border-neutral-200 dark:border-neutral-800 cs-hover-light'
       } ${compact ? 'w-[172px] sm:w-[205px] flex-shrink-0' : 'w-full'}`}
       onClick={() => onClick(comic)}
       role="button"

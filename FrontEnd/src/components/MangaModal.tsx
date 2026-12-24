@@ -47,7 +47,7 @@ function RelatedCoverCard({
       onClick={onClick}
       className="w-28 sm:w-32 flex-shrink-0 text-left group"
     >
-      <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 group-hover:border-accent-400 transition-colors">
+      <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 group-hover:border-neutral-300 dark:group-hover:border-white/20 group-hover:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.65),0_0_20px_-5px_rgba(250,204,21,0.22)] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]">
         {!loaded && <div className="absolute inset-0 skeleton" aria-hidden="true" />}
         <Image
           src={src}
@@ -258,7 +258,7 @@ export default function MangaModal({
                     className={`w-full py-2.5 px-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors border ${
                       isFav
                         ? 'bg-accent-400 text-neutral-950 border-accent-400'
-                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border-neutral-200 dark:border-neutral-700 hover:border-accent-400'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border-neutral-200 dark:border-neutral-700 cs-hover-light-sm'
                     }`}
                   >
                     <svg className="w-4 h-4" fill={isFav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -437,7 +437,7 @@ export default function MangaModal({
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                             activeStatus
                               ? 'bg-neutral-900 text-accent-400 border-neutral-900 dark:bg-accent-400 dark:text-neutral-950 dark:border-accent-400'
-                              : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 hover:border-accent-500/60'
+                              : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 cs-hover-light-sm'
                           }`}
                         >
                           {activeStatus ? '✓ ' : ''}
@@ -534,7 +534,7 @@ export default function MangaModal({
                     ))}
                   </div>
                 ) : (
-                  <HorizontalRail className="gap-3 py-1" fadeBg="modal" ariaLabel="You Might Also Like">
+                  <HorizontalRail className="gap-3 py-3 -my-2" fadeBg="modal" ariaLabel="You Might Also Like" arrowTopClass="top-[86px] -translate-y-1/2">
                     {similarItems.map((rel) => (
                       <RelatedCoverCard
                         key={rel.id}

@@ -7,6 +7,7 @@ interface HorizontalRailProps {
   className?: string;
   fadeBg?: 'page' | 'modal';
   ariaLabel?: string;
+  arrowTopClass?: string;
 }
 
 export default function HorizontalRail({
@@ -14,6 +15,7 @@ export default function HorizontalRail({
   className = '',
   fadeBg = 'page',
   ariaLabel,
+  arrowTopClass = 'top-[148px] -translate-y-1/2',
 }: HorizontalRailProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -178,7 +180,7 @@ export default function HorizontalRail({
             type="button"
             onClick={() => scrollByPage(-1)}
             aria-label={ariaLabel ? `Scroll ${ariaLabel} left` : 'Scroll left'}
-            className="hidden md:flex items-center justify-center absolute left-2 top-1/2 -translate-y-1/2 z-20 h-11 w-11 rounded-full bg-white/95 dark:bg-neutral-900/95 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white shadow-lg hover:border-accent-400 hover:text-accent-600 dark:hover:text-accent-400 hover:scale-105 opacity-0 group-hover/rail:opacity-100 focus-visible:opacity-100 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            className={`hidden md:flex items-center justify-center absolute left-2 ${arrowTopClass} z-20 h-11 w-11 rounded-full bg-white/95 dark:bg-neutral-900/95 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white shadow-lg cs-hover-light-sm hover:text-neutral-950 dark:hover:text-white hover:scale-105 opacity-0 group-hover/rail:opacity-100 focus-visible:opacity-100`}
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -198,7 +200,7 @@ export default function HorizontalRail({
             type="button"
             onClick={() => scrollByPage(1)}
             aria-label={ariaLabel ? `Scroll ${ariaLabel} right` : 'Scroll right'}
-            className="hidden md:flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 z-20 h-11 w-11 rounded-full bg-white/95 dark:bg-neutral-900/95 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white shadow-lg hover:border-accent-400 hover:text-accent-600 dark:hover:text-accent-400 hover:scale-105 opacity-0 group-hover/rail:opacity-100 focus-visible:opacity-100 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            className={`hidden md:flex items-center justify-center absolute right-2 ${arrowTopClass} z-20 h-11 w-11 rounded-full bg-white/95 dark:bg-neutral-900/95 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white shadow-lg cs-hover-light-sm hover:text-neutral-950 dark:hover:text-white hover:scale-105 opacity-0 group-hover/rail:opacity-100 focus-visible:opacity-100`}
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />

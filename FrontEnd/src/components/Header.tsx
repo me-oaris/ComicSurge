@@ -102,7 +102,7 @@ export default function Header({
           <button
             type="button"
             onClick={onOpenGuide}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-sm font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:border-accent-500/60 hover:text-neutral-900 dark:hover:text-accent-400 transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-sm font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 cs-hover-light-sm hover:text-neutral-900 dark:hover:text-accent-400"
             title="Beginner's Guide: Manga vs. Manhwa vs. Manhua & Genres"
             aria-label="Open Beginner's Guide"
           >
@@ -115,7 +115,7 @@ export default function Header({
           <button
             type="button"
             onClick={onOpenOnboarding}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:border-accent-500/60 hover:text-neutral-900 dark:hover:text-accent-400 transition-colors"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 cs-hover-light-sm hover:text-neutral-900 dark:hover:text-accent-400"
             title="Take the Taste Quiz"
           >
             <svg className="h-4 w-4 text-accent-600 dark:text-accent-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -147,7 +147,7 @@ export default function Header({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:border-accent-500/60 hover:text-neutral-900 dark:hover:text-accent-400 transition-colors"
+            className="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 cs-hover-light-sm hover:text-neutral-900 dark:hover:text-accent-400"
             aria-label={themeMounted ? (isDark ? 'Switch to light mode' : 'Switch to dark mode') : 'Toggle theme'}
             title={themeMounted ? (isDark ? 'Light mode' : 'Dark mode') : 'Toggle theme'}
           >

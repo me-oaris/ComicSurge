@@ -468,7 +468,7 @@ export default function OnboardingModal({
                       goToStep(2);
                     }}
                     style={{ animationDelay: `${STEP1_CARD_DELAYS[idx] ?? 605}ms` }}
-                    className="animate-card-in w-full text-left px-5 py-4 rounded-2xl border border-neutral-200 dark:border-neutral-800/90 bg-white dark:bg-neutral-900/70 hover:bg-neutral-50 dark:hover:bg-neutral-900 hover:border-accent-400/80 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center gap-4 group"
+                    className="animate-card-in w-full text-left px-5 py-4 rounded-2xl border border-neutral-200 dark:border-neutral-800/90 bg-white dark:bg-neutral-900/70 hover:bg-neutral-50 dark:hover:bg-neutral-900 cs-hover-light flex items-center gap-4 group"
                   >
                     <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-neutral-100 dark:bg-neutral-800/90 text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400 group-hover:bg-accent-400 group-hover:text-neutral-950 transition-colors duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]">
                       {opt.num}
@@ -530,7 +530,7 @@ export default function OnboardingModal({
                   <button
                     type="button"
                     onClick={() => graceExit(onChooseSimilar)}
-                    className="px-6 py-3.5 rounded-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:border-accent-400 text-neutral-900 dark:text-white font-medium text-sm transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                    className="px-6 py-3.5 rounded-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 cs-hover-light-sm text-neutral-900 dark:text-white font-medium text-sm"
                   >
                     Match a title I love
                   </button>
@@ -599,7 +599,7 @@ export default function OnboardingModal({
                       className={`animate-card-in text-left p-4 rounded-2xl border transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                         active
                           ? 'border-accent-400 bg-accent-400/[0.08]'
-                          : 'border-neutral-200 dark:border-neutral-800/90 bg-white dark:bg-neutral-900/70 hover:border-accent-400/60'
+                          : 'border-neutral-200 dark:border-neutral-800/90 bg-white dark:bg-neutral-900/70 cs-hover-light'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -687,7 +687,7 @@ export default function OnboardingModal({
                           className={`text-left p-4 rounded-2xl border transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                             active
                               ? 'border-accent-400 bg-accent-400/[0.08]'
-                              : 'bg-white dark:bg-neutral-900/70 border-neutral-200 dark:border-neutral-800/90 hover:border-accent-400/60'
+                              : 'bg-white dark:bg-neutral-900/70 border-neutral-200 dark:border-neutral-800/90 cs-hover-light'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -735,7 +735,7 @@ export default function OnboardingModal({
                           className={`text-left px-4 py-3.5 rounded-2xl border transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                             active
                               ? 'border-accent-400 bg-accent-400/[0.08]'
-                              : 'bg-white dark:bg-neutral-900/70 border-neutral-200 dark:border-neutral-800/90 hover:border-accent-400/60'
+                              : 'bg-white dark:bg-neutral-900/70 border-neutral-200 dark:border-neutral-800/90 cs-hover-light'
                           }`}
                         >
                           <div

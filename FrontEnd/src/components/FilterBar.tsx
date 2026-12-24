@@ -118,7 +118,7 @@ export default function FilterBar({
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors border ${
                   active
                     ? 'bg-neutral-900 text-accent-400 border-neutral-900 dark:bg-accent-400 dark:text-neutral-950 dark:border-accent-400'
-                    : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border-neutral-200 dark:border-neutral-800 hover:border-accent-500/60'
+                    : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border-neutral-200 dark:border-neutral-800 cs-hover-light-sm'
                 }`}
               >
                 {orig}
@@ -131,7 +131,7 @@ export default function FilterBar({
               onClick={() => onOpenGuide('formats')}
               title="What's the difference between Manga, Manhwa, and Manhua?"
               aria-label="Explain formats"
-              className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs font-bold text-neutral-500 dark:text-neutral-400 hover:border-accent-400 hover:text-accent-600 dark:hover:text-accent-400 transition-colors"
+              className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs font-bold text-neutral-500 dark:text-neutral-400 cs-hover-light-sm hover:text-accent-600 dark:hover:text-accent-400"
             >
               ?
             </button>
@@ -159,7 +159,7 @@ export default function FilterBar({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
               expanded || activeFilterCount > 0
                 ? 'bg-accent-400/20 border-accent-600/40 text-neutral-900 dark:bg-accent-400/15 dark:border-accent-400/40 dark:text-accent-300'
-                : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-accent-500/60'
+                : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 cs-hover-light-sm'
             }`}
           >
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -177,7 +177,7 @@ export default function FilterBar({
             type="button"
             onClick={() => onChange({ ...filters, showAdult: !filters.showAdult })}
             aria-pressed={filters.showAdult}
-            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:border-accent-500/60 transition-colors"
+            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 cs-hover-light-sm"
           >
             <span
               className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
@@ -213,7 +213,7 @@ export default function FilterBar({
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                         active
                           ? 'bg-neutral-900 text-accent-400 border-neutral-900 dark:bg-accent-400 dark:text-neutral-950 dark:border-accent-400'
-                          : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 hover:border-accent-500/60'
+                          : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 cs-hover-light-sm'
                       }`}
                     >
                       {st.label}
@@ -238,7 +238,7 @@ export default function FilterBar({
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                         active
                           ? 'bg-neutral-900 text-accent-400 border-neutral-900 dark:bg-accent-400 dark:text-neutral-950 dark:border-accent-400'
-                          : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 hover:border-accent-500/60'
+                          : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 cs-hover-light-sm'
                       }`}
                     >
                       {opt.label}
@@ -270,7 +270,7 @@ export default function FilterBar({
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                         active
                           ? 'bg-neutral-900 text-accent-400 border-neutral-900 dark:bg-accent-400 dark:text-neutral-950 dark:border-accent-400'
-                          : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 hover:border-accent-500/60'
+                          : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 cs-hover-light-sm'
                       }`}
                     >
                       {opt.label}
@@ -325,7 +325,7 @@ export default function FilterBar({
                         ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/50'
                         : excluded
                           ? 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/50 line-through'
-                          : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 hover:border-accent-500/60'
+                          : 'bg-neutral-50 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 cs-hover-light-sm'
                     }`}
                   >
                     {included ? '+ ' : excluded ? '− ' : ''}

@@ -901,7 +901,7 @@ function ComicSurgeApp() {
                             syncUrl('search', item, similarTitle, similarId, filters);
                             executeSearch(item, filters, 0, false);
                           }}
-                          className="max-w-[200px] truncate px-2.5 py-1 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-accent-400 whitespace-nowrap transition-colors"
+                          className="max-w-[200px] truncate px-2.5 py-1 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 cs-hover-light-sm whitespace-nowrap"
                         >
                           {item}
                         </button>
