@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import HorizontalRail from '@/components/HorizontalRail';
 import { api } from '@/lib/api';
 import { getHighResCover } from '@/lib/images';
 import type { Comic, ComicDetail, LibraryEntry, ReadingStatus } from '@/types/manga';
@@ -533,7 +534,7 @@ export default function MangaModal({
                     ))}
                   </div>
                 ) : (
-                  <div className="flex gap-3 overflow-x-auto pb-2 cs-scrollbar">
+                  <HorizontalRail className="gap-3 py-1" fadeBg="modal" ariaLabel="You Might Also Like">
                     {similarItems.map((rel) => (
                       <RelatedCoverCard
                         key={rel.id}
@@ -541,7 +542,7 @@ export default function MangaModal({
                         onClick={() => onSelectComic(rel)}
                       />
                     ))}
-                  </div>
+                  </HorizontalRail>
                 )}
               </div>
             )}

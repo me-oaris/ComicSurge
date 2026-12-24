@@ -1,5 +1,6 @@
 'use client';
 
+import HorizontalRail from '@/components/HorizontalRail';
 import MangaCard from '@/components/MangaCard';
 import type { Comic, DiscoverResponse, MoodPreset } from '@/types/manga';
 
@@ -97,7 +98,7 @@ function Shelf({
           {subtitle}
         </p>
       </div>
-      <div className="flex gap-5 overflow-x-auto pb-4 cs-scrollbar">
+      <HorizontalRail className="gap-5 py-1" fadeBg="page" ariaLabel={title}>
         {visible.map((comic) => (
           <MangaCard
             key={comic.id}
@@ -111,7 +112,7 @@ function Shelf({
             onHide={onHide}
           />
         ))}
-      </div>
+      </HorizontalRail>
     </section>
   );
 }
