@@ -87,17 +87,17 @@ function Shelf({
   if (visible.length === 0) return null;
 
   return (
-    <section className="space-y-3 cv-auto">
+    <section className="space-y-5 cv-auto">
       <div>
-        <h2 className="text-lg sm:text-xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-2">
+        <h2 className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-2.5">
           <span className="inline-block w-1.5 h-5 rounded-full bg-accent-400" />
           {title}
         </h2>
-        <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-0.5 pl-3.5">
+        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1 pl-4">
           {subtitle}
         </p>
       </div>
-      <div className="flex gap-3.5 overflow-x-auto pb-3 cs-scrollbar">
+      <div className="flex gap-5 overflow-x-auto pb-4 cs-scrollbar">
         {visible.map((comic) => (
           <MangaCard
             key={comic.id}
@@ -132,28 +132,28 @@ export default function DiscoverSection({
   const presets = data?.presets && data.presets.length > 0 ? data.presets : FALLBACK_PRESETS;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-16">
       {/* Mood / Vibe Presets */}
-      <section className="space-y-3">
-        <h2 className="text-lg sm:text-xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-2">
+      <section className="space-y-5">
+        <h2 className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-2.5">
           <span className="inline-block w-1.5 h-5 rounded-full bg-accent-400" />
           Quick Moods
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {presets.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => onPresetClick(preset)}
-              className="text-left p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-accent-500 dark:hover:border-accent-400 transition-all hover:-translate-y-0.5 hover:shadow-md group"
+              className="text-left p-5 rounded-2xl bg-white dark:bg-neutral-900/90 border border-neutral-200/80 dark:border-neutral-800/90 hover:border-accent-500 dark:hover:border-accent-400 transition-all hover:-translate-y-0.5 hover:shadow-md group"
             >
-              <div className="font-bold text-sm text-neutral-900 dark:text-white group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors flex items-center justify-between">
+              <div className="font-bold text-sm sm:text-base text-neutral-900 dark:text-white group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors flex items-center justify-between gap-2">
                 <span>{preset.label}</span>
-                <svg className="w-4 h-4 opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 flex-shrink-0 opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                 </svg>
               </div>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+              <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1.5 leading-relaxed">
                 {preset.description}
               </p>
             </button>

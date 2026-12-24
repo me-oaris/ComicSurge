@@ -7,6 +7,7 @@ interface HeaderProps {
   mode: SearchMode;
   onModeChange: (mode: SearchMode) => void;
   onLogoClick: () => void;
+  onOpenOnboarding: () => void;
   onSurpriseMe: () => void;
   surpriseLoading: boolean;
   isDark: boolean;
@@ -26,6 +27,7 @@ export default function Header({
   mode,
   onModeChange,
   onLogoClick,
+  onOpenOnboarding,
   onSurpriseMe,
   surpriseLoading,
   isDark,
@@ -34,8 +36,8 @@ export default function Header({
   libraryCount,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-40 border-b border-neutral-200/80 dark:border-neutral-800/80 bg-white/80 dark:bg-neutral-950/80 backdrop-blur-lg">
-      <div className="container mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <header className="sticky top-0 z-40 border-b border-neutral-200/70 dark:border-neutral-800/70 bg-white/80 dark:bg-neutral-950/80 backdrop-blur-lg">
+      <div className="max-w-6xl mx-auto px-5 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
         <button
           type="button"
           onClick={onLogoClick}
@@ -95,6 +97,18 @@ export default function Header({
         </nav>
 
         <div className="order-2 md:order-3 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenOnboarding}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:border-accent-500/60 hover:text-neutral-900 dark:hover:text-accent-400 transition-colors"
+            title="Take the Taste Quiz"
+          >
+            <svg className="h-4 w-4 text-accent-600 dark:text-accent-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6 7 18.2l1.9-5.8L4 8.8h6.1L12 3z" />
+            </svg>
+            <span>Taste Quiz</span>
+          </button>
+
           <button
             type="button"
             onClick={onSurpriseMe}

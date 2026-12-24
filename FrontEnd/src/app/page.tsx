@@ -11,6 +11,7 @@ import LibraryView from '@/components/LibraryView';
 import MangaAutocomplete from '@/components/MangaAutocomplete';
 import MangaCard from '@/components/MangaCard';
 import MangaModal from '@/components/MangaModal';
+import OnboardingModal, { type OnboardingResult } from '@/components/OnboardingModal';
 import SkeletonGrid from '@/components/SkeletonGrid';
 import { useLibrary } from '@/hooks/useLibrary';
 import { useTheme } from '@/hooks/useTheme';
@@ -112,6 +113,11 @@ function ComicSurgeApp() {
   // Modal state
   const [selectedComic, setSelectedComic] = useState<Comic | null>(null);
   const [showModal, setShowModal] = useState(false);
+
+  // Onboarding & landing filters state
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showLandingFilters, setShowLandingFilters] = useState(false);
+  const [tailoredLabel, setTailoredLabel] = useState<string | null>(null);
 
   const {
     search: searchSuggestions,
@@ -555,13 +561,76 @@ function ComicSurgeApp() {
 
   const showDiscover = mode === 'search' && !hasSearched && !loading;
 
+  // Auto-open onboarding once for first-time visitors (unless they landed on a shared search/mode URL)
+  useEffect(() => {
+    const hasUrlIntent =
+      Boolean(searchParams.get('q')) ||
+      Boolean(searchParams.get('mode')) ||
+      Boolean(searchParams.get('title')) ||
+      Boolean(searchParams.get('id'));
+    if (hasUrlIntent) return;
+    try {
+      const done = localStorage.getItem('comicsurge-onboarded-v1');
+      if (!done) {
+        const timer = setTimeout(() => setShowOnboarding(true), 350);
+        return () => clearTimeout(timer);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [searchParams]);
+
+  const markOnboarded = useCallback(() => {
+    try {
+      localStorage.setItem('comicsurge-onboarded-v1', '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleOnboardingClose = useCallback(() => {
+    markOnboarded();
+    setShowOnboarding(false);
+  }, [markOnboarded]);
+
+  const handleOnboardingComplete = useCallback(
+    (result: OnboardingResult) => {
+      markOnboarded();
+      setShowOnboarding(false);
+      setTailoredLabel(result.label);
+      setMode('search');
+      setQuery(result.query);
+      setFilters(result.filters);
+      syncUrl('search', result.query, similarTitle, similarId, result.filters);
+      executeSearch(result.query, result.filters, 0, false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [executeSearch, markOnboarded, similarId, similarTitle, syncUrl]
+  );
+
+  const handleOnboardingChooseSimilar = useCallback(() => {
+    markOnboarded();
+    setShowOnboarding(false);
+    setTailoredLabel(null);
+    setMode('similar');
+    syncUrl('similar', query, similarTitle, similarId, filters);
+  }, [filters, markOnboarded, query, similarId, similarTitle, syncUrl]);
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen cs-backdrop-glow">
         <Header
           mode={mode}
-          onModeChange={handleModeChange}
-          onLogoClick={handleLogoClick}
+          onModeChange={(nextMode) => {
+            setTailoredLabel(null);
+            handleModeChange(nextMode);
+          }}
+          onLogoClick={() => {
+            setTailoredLabel(null);
+            setShowLandingFilters(false);
+            handleLogoClick();
+          }}
+          onOpenOnboarding={() => setShowOnboarding(true)}
           onSurpriseMe={handleSurpriseMe}
           surpriseLoading={surpriseLoading}
           isDark={isDark}
@@ -570,32 +639,38 @@ function ComicSurgeApp() {
           libraryCount={libraryCount}
         />
 
-        <main className="container mx-auto px-4 py-7 sm:py-9 space-y-8">
+        <main className="max-w-6xl mx-auto px-5 sm:px-8 py-10 sm:py-14 space-y-14">
           {/* Hero + Controls */}
           {mode !== 'library' && (
-            <section className="max-w-4xl mx-auto space-y-5">
+            <section className={showDiscover ? 'max-w-2xl mx-auto space-y-6 py-4 sm:py-8' : 'max-w-4xl mx-auto space-y-6'}>
               {showDiscover && (
-                <div className="text-center space-y-2 pb-1">
-                  <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-neutral-900 dark:text-white">
+                <div className="text-center space-y-3">
+                  <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-neutral-900 dark:text-white leading-[1.1]">
                     Find your next{' '}
                     <span className="text-accent-700 dark:text-accent-400">obsession</span>
                   </h1>
-                  <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 max-w-xl mx-auto">
-                    Describe a vibe, match a favorite title, or blend multiple manga with instant hybrid search.
+                  <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 max-w-lg mx-auto leading-relaxed">
+                    Search 115,000+ manga, manhwa &amp; manhua by vibe, favorite title, or mood.
                   </p>
                 </div>
               )}
 
               {(mode === 'search' || mode === 'similar') && (
-                <form onSubmit={handleSearchSubmit} className="space-y-3">
+                <form
+                  onSubmit={(e) => {
+                    setTailoredLabel(null);
+                    handleSearchSubmit(e);
+                  }}
+                  className="space-y-4"
+                >
                   <div className="relative">
                     {mode === 'search' ? (
                       <input
                         type="text"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Describe what you want to read (e.g., 'dark fantasy revenge', 'cozy cafe romance')..."
-                        className="w-full px-5 py-4 pr-16 text-base sm:text-lg bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-accent-400 focus:border-transparent shadow-sm transition-all text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-400"
+                        placeholder="Describe a vibe (e.g., 'dark fantasy revenge', 'cozy cafe romance')..."
+                        className="w-full px-6 py-4 pr-16 text-base sm:text-lg bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700/90 rounded-2xl focus:outline-none focus:ring-2 focus:ring-accent-400 focus:border-transparent shadow-sm transition-all text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-400"
                       />
                     ) : (
                       <MangaAutocomplete
@@ -606,6 +681,7 @@ function ComicSurgeApp() {
                           searchSuggestions(val, 8, 180);
                         }}
                         onSelect={(suggestion) => {
+                          setTailoredLabel(null);
                           setSimilarId(suggestion.id);
                           setSimilarTitle(suggestion.title);
                           clearSuggestions();
@@ -636,20 +712,44 @@ function ComicSurgeApp() {
                     </button>
                   </div>
 
-                  {/* Recent searches */}
+                  {/* Clean subtle landing helper row */}
+                  {showDiscover && (
+                    <div className="flex flex-wrap items-center justify-center gap-3 text-xs pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowOnboarding(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-accent-400/15 hover:bg-accent-400/25 text-neutral-900 dark:text-accent-300 border border-accent-600/25 dark:border-accent-400/30 font-semibold transition-colors"
+                      >
+                        Not sure where to start? Take the Taste Quiz →
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowLandingFilters((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white border border-transparent hover:border-neutral-200 dark:hover:border-neutral-800 transition-colors"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18l-7 8v6l-4 2v-8L3 4z" />
+                        </svg>
+                        {showLandingFilters ? 'Hide filters' : 'Filters'}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Recent searches (subtle, max 4 on landing) */}
                   {mode === 'search' && recentSearches.length > 0 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar text-xs">
+                    <div className={`flex items-center gap-2 overflow-x-auto hide-scrollbar text-xs ${showDiscover ? 'justify-center' : ''}`}>
                       <span className="text-neutral-400 dark:text-neutral-500 flex-shrink-0">Recent:</span>
-                      {recentSearches.map((item) => (
+                      {recentSearches.slice(0, showDiscover ? 4 : 6).map((item) => (
                         <button
                           key={item}
                           type="button"
                           onClick={() => {
+                            setTailoredLabel(null);
                             setQuery(item);
                             syncUrl('search', item, similarTitle, similarId, filters);
                             executeSearch(item, filters, 0, false);
                           }}
-                          className="px-2.5 py-1 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-accent-400 whitespace-nowrap transition-colors"
+                          className="max-w-[180px] truncate px-2.5 py-1 rounded-full bg-white/80 dark:bg-neutral-900/80 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-accent-400 whitespace-nowrap transition-colors"
                         >
                           {item}
                         </button>
@@ -726,12 +826,14 @@ function ComicSurgeApp() {
                 />
               )}
 
-              <FilterBar
-                filters={filters}
-                availableGenres={filterOptions?.genres}
-                onChange={handleFiltersChange}
-                onReset={handleResetFilters}
-              />
+              {(!showDiscover || showLandingFilters) && (
+                <FilterBar
+                  filters={filters}
+                  availableGenres={filterOptions?.genres}
+                  onChange={handleFiltersChange}
+                  onReset={handleResetFilters}
+                />
+              )}
             </section>
           )}
 
@@ -793,30 +895,43 @@ function ComicSurgeApp() {
 
           {/* Results Grid */}
           {mode !== 'library' && !loading && hasSearched && (
-            <section className="space-y-5">
-              <div className="flex flex-wrap items-end justify-between gap-2">
+            <section className="space-y-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white">
                     {mode === 'similar' && baseComic
                       ? `Similar to ${baseComic.title}`
                       : mode === 'blend'
                         ? 'Your Blended Recommendations'
-                        : query.trim()
-                          ? `Results for "${query.trim()}"`
-                          : 'Browsing Catalog'}
+                        : tailoredLabel
+                          ? `Tailored for you · ${tailoredLabel}`
+                          : query.trim()
+                            ? `Results for "${query.trim()}"`
+                            : 'Browsing Catalog'}
                   </h2>
-                  <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
+                  <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
                     Showing {visibleResults.length} of {totalResults} matching titles
                   </p>
                 </div>
                 {mode === 'search' && (
-                  <button
-                    type="button"
-                    onClick={handleLogoClick}
-                    className="text-xs font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-accent-400"
-                  >
-                    ← Back to Discover
-                  </button>
+                  <div className="flex items-center gap-4">
+                    {tailoredLabel && (
+                      <button
+                        type="button"
+                        onClick={() => setShowOnboarding(true)}
+                        className="text-xs font-semibold text-accent-700 dark:text-accent-400 hover:underline"
+                      >
+                        Retake Quiz
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleLogoClick}
+                      className="text-xs font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-accent-400"
+                    >
+                      ← Back to Discover
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -837,7 +952,7 @@ function ComicSurgeApp() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 sm:gap-6">
                   {mode === 'similar' && baseComic && (
                     <MangaCard
                       key={`base-${baseComic.id}`}
@@ -905,6 +1020,14 @@ function ComicSurgeApp() {
           onHide={hideManga}
           showAdult={filters.showAdult}
           isBase={Boolean(mode === 'similar' && selectedComic && baseComic && selectedComic.id === baseComic.id)}
+        />
+
+        <OnboardingModal
+          isOpen={showOnboarding}
+          showAdult={filters.showAdult}
+          onClose={handleOnboardingClose}
+          onComplete={handleOnboardingComplete}
+          onChooseSimilar={handleOnboardingChooseSimilar}
         />
       </div>
     </ErrorBoundary>

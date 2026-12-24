@@ -5,7 +5,7 @@ interface SkeletonGridProps {
 export default function SkeletonGrid({ count = 10 }: SkeletonGridProps) {
   return (
     <div
-      className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4"
+      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 sm:gap-6"
       aria-label="Loading results"
       role="status"
     >

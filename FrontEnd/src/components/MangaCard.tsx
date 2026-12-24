@@ -68,7 +68,7 @@ export default function MangaCard({
         isBase
           ? 'border-emerald-500/70 ring-1 ring-emerald-500/30'
           : 'border-neutral-200 dark:border-neutral-800 hover:border-accent-500/70 dark:hover:border-accent-400/60'
-      } ${compact ? 'w-[164px] sm:w-[178px] flex-shrink-0' : 'w-full'}`}
+      } ${compact ? 'w-[172px] sm:w-[205px] flex-shrink-0' : 'w-full'}`}
       onClick={() => onClick(comic)}
       role="button"
       tabIndex={0}
@@ -93,7 +93,7 @@ export default function MangaCard({
             className={`object-cover object-center transition-all duration-300 group-hover:scale-[1.03] ${
               loaded ? 'opacity-100' : 'opacity-0'
             }`}
-            sizes={compact ? '178px' : '(max-width: 640px) 46vw, (max-width: 1024px) 25vw, 240px'}
+            sizes={compact ? '205px' : '(max-width: 640px) 46vw, (max-width: 1024px) 25vw, 240px'}
             onLoad={() => setLoaded(true)}
             onError={() => {
               if (!triedFallback && comic.cover && comic.cover !== imgSrc) {
@@ -195,7 +195,7 @@ export default function MangaCard({
         )}
       </div>
 
-      <div className="p-3 flex flex-col flex-grow gap-1.5">
+      <div className="p-3.5 flex flex-col flex-grow gap-1.5">
         <h3 className="font-bold text-sm leading-snug text-neutral-900 dark:text-white line-clamp-2 group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors">
           {comic.title}
         </h3>
