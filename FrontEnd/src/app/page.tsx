@@ -61,7 +61,7 @@ function parseFiltersFromParams(params: URLSearchParams): SearchFilters {
 function ComicSurgeApp() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, mounted: themeMounted, toggleTheme } = useTheme();
   const {
     library,
     libraryEntries,
@@ -565,6 +565,7 @@ function ComicSurgeApp() {
           onSurpriseMe={handleSurpriseMe}
           surpriseLoading={surpriseLoading}
           isDark={isDark}
+          themeMounted={themeMounted}
           onToggleTheme={toggleTheme}
           libraryCount={libraryCount}
         />

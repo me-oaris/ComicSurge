@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import type { SearchMode } from '@/types/manga';
 
 interface HeaderProps {
@@ -9,6 +10,7 @@ interface HeaderProps {
   onSurpriseMe: () => void;
   surpriseLoading: boolean;
   isDark: boolean;
+  themeMounted?: boolean;
   onToggleTheme: () => void;
   libraryCount: number;
 }
@@ -27,6 +29,7 @@ export default function Header({
   onSurpriseMe,
   surpriseLoading,
   isDark,
+  themeMounted = false,
   onToggleTheme,
   libraryCount,
 }: HeaderProps) {
@@ -38,8 +41,15 @@ export default function Header({
           onClick={onLogoClick}
           className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded-lg"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-400 text-neutral-950 font-black text-lg shadow-sm group-hover:scale-105 transition-transform">
-            C
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-900 border border-neutral-800 p-1 shadow-sm group-hover:scale-105 transition-transform overflow-hidden">
+            <Image
+              src="/logo.png"
+              alt="ComicSurge logo"
+              width={36}
+              height={36}
+              priority
+              className="h-full w-full object-contain"
+            />
           </span>
           <div className="text-left">
             <span className="text-xl font-extrabold tracking-tight text-neutral-900 dark:text-white">
@@ -109,10 +119,10 @@ export default function Header({
             type="button"
             onClick={onToggleTheme}
             className="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:border-accent-500/60 hover:text-neutral-900 dark:hover:text-accent-400 transition-colors"
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={isDark ? 'Light mode' : 'Dark mode'}
+            aria-label={themeMounted ? (isDark ? 'Switch to light mode' : 'Switch to dark mode') : 'Toggle theme'}
+            title={themeMounted ? (isDark ? 'Light mode' : 'Dark mode') : 'Toggle theme'}
           >
-            {isDark ? (
+            {!themeMounted || isDark ? (
               <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
