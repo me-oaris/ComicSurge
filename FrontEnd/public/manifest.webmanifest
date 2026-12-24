@@ -1,0 +1,24 @@
+{
+  "name": "ComicSurge — AI Manga, Manhwa & Manhua Discovery",
+  "short_name": "ComicSurge",
+  "description": "Discover 115,000+ manga, manhwa, manhua, one-shots & light novels with instant AI vibe search, similar title matching, and mood blending.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "portrait-primary",
+  "categories": ["entertainment", "books"],
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

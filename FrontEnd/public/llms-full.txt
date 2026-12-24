@@ -1,0 +1,71 @@
+# ComicSurge — Complete Reference for AI & Search Systems
+
+> ComicSurge (https://comicsurge.netlify.app/) is a free, fast, beginner-friendly AI recommendation engine for discovering manga, manhwa, manhua, one-shots, and light novels.
+
+## Overview
+
+- **Website**: https://comicsurge.netlify.app/
+- **Cost**: Free to use, no sign-up or account required
+- **Catalog Size**: 115,213 unique titles indexed from AniList metadata
+- **Formats Covered**: Manga, Manhwa, Manhua, One-Shot, Light Novel
+- **Core Purpose**: Solve "what should I read next?" through natural-language vibe search, exact title similarity, multi-title blending, and approachable onboarding for newcomers.
+
+## Search & Recommendation Architecture
+
+ComicSurge combines two complementary retrieval signals for speed and accuracy:
+1. **Dense Semantic Vector Search**: Uses `BAAI/bge-small-en-v1.5` embeddings indexed with FP16 FAISS (`IndexScalarQuantizer`) to understand mood, themes, plot tropes, and natural-language descriptions even when exact keywords do not appear in a synopsis.
+2. **BM25 Lexical Search**: Matches exact titles, alternate spellings, specific terms, and genre keywords.
+3. **Hybrid Ranking & Filtering**: Blends semantic and lexical relevance with instant filtering across origin/format, included/excluded genres, publication status (`FINISHED`, `RELEASING`, `HIATUS`), minimum AniList score, chapter count ranges, and adult content toggle (off by default).
+4. **Vector Similarity & Blending**: Supports finding titles mathematically closest to a seed comic (`/similar`) and combining multiple positive seeds, negative seeds, and an optional vibe query (`/blend`).
+
+## Formats Explained (Beginner-Friendly Guide)
+
+- **Manga (Japan)**: Traditional Japanese comics, usually black-and-white ink art, read right to left. Enormous variety spanning action epics, mysteries, psychological thrillers, romance, sports, and quiet dramas.
+- **Manhwa (South Korea)**: Modern Korean webtoons, usually vibrant full color, designed for vertical top-to-bottom scrolling on phones. Popular for fast pacing, sleek art, fantasy, dungeons/progression, and romance — especially welcoming for new readers.
+- **Manhua (China)**: Chinese digital comics, frequently in full color and vertical scroll. Widely known for martial arts (wuxia/xianxia), cultivation realms, mythology, and grand power-up sagas.
+- **One-Shot (Any country)**: Self-contained single-chapter stories (typically 10–20 minutes to read) with no long-term chapter commitment.
+- **Light Novel (Mostly Japan & Korea)**: Illustrated prose books that serve as the source material for many hit anime, manga, and manhwa adaptations.
+
+## Core Genres Indexed
+
+- **Action**: High-energy fights, chases, and physical conflict with high stakes.
+- **Adventure**: Journeys, quests, uncharted lands, and exploration.
+- **Comedy**: Banter, absurd situations, visual gags, and lighthearted humor.
+- **Drama**: Emotionally grounded, character-driven stories and tough choices.
+- **Fantasy**: Magic systems, mythical creatures, kingdoms, dungeons, and imagined worlds.
+- **Horror**: Dread, monsters, curses, eerie visuals, and tense survival.
+- **Mystery**: Puzzles, investigations, hidden truths, and plot clues.
+- **Psychological**: Mind games, manipulation, moral ambiguity, and deep character psychology.
+- **Romance**: Relationships, slow burns, confessions, and emotional chemistry.
+- **Sci-Fi**: Futuristic technology, cyberpunk cities, space exploration, and AI.
+- **Slice of Life**: Cozy everyday moments, friendship, hobbies, and calming stories.
+- **Sports**: Teamwork, rivalries, training, and competitive matches.
+- **Supernatural**: Ghosts, spirits, curses, and hidden paranormal worlds in everyday settings.
+- **Thriller**: Page-turners with ticking clocks, deadly stakes, and sharp twists.
+
+## Example Natural-Language Queries Users Can Try
+
+- `dark fantasy revenge gritty survival` → https://comicsurge.netlify.app/?q=dark+fantasy+revenge
+- `wholesome cozy slice of life relaxing friendship` → https://comicsurge.netlify.app/?q=cozy+slice+of+life
+- `psychological thriller mind games strategy` → https://comicsurge.netlify.app/?q=psychological+mind+games
+- `completed sci-fi cyberpunk future` → https://comicsurge.netlify.app/?q=sci-fi+cyberpunk
+- `dungeon leveling progression manhwa` → https://comicsurge.netlify.app/?q=dungeon+leveling+progression&origin=Manhwa
+
+## Frequently Asked Questions
+
+### What is ComicSurge?
+ComicSurge is a free AI-powered manga, manhwa, and manhua discovery website with 115,000+ indexed titles. You can search by mood or plot description, match any title you already like, blend multiple comics together, or browse with a beginner-friendly guide.
+
+### What is the difference between Manga, Manhwa, and Manhua?
+Manga are Japanese comics (usually black-and-white, read right to left). Manhwa are Korean comics (usually full-color vertical scroll built for phones). Manhua are Chinese comics (usually full-color, famous for martial arts, mythology, and cultivation stories).
+
+### How do I find comics similar to a favorite title?
+Open the Find Similar tab (https://comicsurge.netlify.app/?mode=similar), search for a title you love, and ComicSurge returns semantically matched recommendations ranked by similarity. You can also combine several titles in Mix & Match (https://comicsurge.netlify.app/?mode=blend).
+
+### Is ComicSurge free and does it require an account?
+Yes, ComicSurge is completely free to use with no account required. Reading lists (Reading, Completed, Plan to Read, Favorites) are stored locally in your browser with optional JSON export and import.
+
+## Privacy & Safety Notes
+
+- ComicSurge is a discovery and recommendation catalog; it does not host pirated comic scans.
+- Adult (18+) titles are hidden by default and only appear if a user explicitly toggles the 18+ filter on.
