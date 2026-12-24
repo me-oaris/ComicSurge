@@ -60,7 +60,7 @@
   }
 
   .animate-fade-up {
-    animation: cs-fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: cs-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   @keyframes cs-fade-up {
@@ -74,20 +74,29 @@
     }
   }
 
-  .cs-caret {
+  .animate-word-reveal {
     display: inline-block;
-    width: 2px;
-    height: 0.9em;
-    margin-left: 3px;
-    vertical-align: -0.08em;
-    border-radius: 9999px;
-    background-color: #f4dd1a;
-    animation: cs-caret-blink 1s step-end infinite;
+    animation: cs-word-reveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  @keyframes cs-caret-blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0; }
+  @keyframes cs-word-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+      filter: blur(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-fade-up,
+    .animate-word-reveal {
+      animation: none;
+    }
   }
 }
 
