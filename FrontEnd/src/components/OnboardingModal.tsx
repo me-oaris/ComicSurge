@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import type { SearchFilters } from '@/types/manga';
 import { DEFAULT_FILTERS } from '@/types/manga';
@@ -29,6 +29,34 @@ interface VibeOption {
   genres: string[];
   terms: string;
 }
+
+interface HeadlinePart {
+  text: string;
+  accent?: boolean;
+}
+
+const STEP_HEADLINES: Record<1 | 2 | 3 | 4, HeadlinePart[]> = {
+  1: [
+    { text: 'Are you familiar with ' },
+    { text: 'comics', accent: true },
+    { text: '?' },
+  ],
+  2: [
+    { text: 'Would you like a ' },
+    { text: 'tailored', accent: true },
+    { text: ' recommendation?' },
+  ],
+  3: [
+    { text: 'What kind of ' },
+    { text: 'story', accent: true },
+    { text: ' pulls you in?' },
+  ],
+  4: [
+    { text: 'How do you like to ' },
+    { text: 'read', accent: true },
+    { text: '?' },
+  ],
+};
 
 const VIBE_OPTIONS: VibeOption[] = [
   {
@@ -79,24 +107,24 @@ const EXPERIENCE_OPTIONS: Array<{ id: ExperienceLevel; title: string; desc: stri
   {
     id: 'new',
     title: 'Brand new',
-    desc: 'Point me to welcoming, acclaimed starters.',
+    desc: 'Give me welcoming, acclaimed starters.',
   },
   {
     id: 'casual',
-    title: "I've read a few",
+    title: 'Read a few',
     desc: 'I know a few hits. Show me what to read next.',
   },
   {
     id: 'veteran',
-    title: 'Seasoned reader',
-    desc: 'Deep cuts, niche tropes, or match my favorites.',
+    title: 'Read a lot',
+    desc: 'Deep cuts, specific tropes, or match my favorites.',
   },
 ];
 
 const ORIGIN_CHOICES = [
-  { value: 'All', label: 'Any style' },
+  { value: 'All', label: 'Any' },
   { value: 'Manga', label: 'Manga' },
-  { value: 'Manhwa', label: 'Manhwa · Full Color' },
+  { value: 'Manhwa', label: 'Manhwa' },
   { value: 'Manhua', label: 'Manhua' },
 ];
 
@@ -108,98 +136,96 @@ const LENGTH_CHOICES: Array<{ value: LengthChoice; label: string }> = [
   { value: 'long', label: 'Long Epic' },
 ];
 
-function useTypewriter(text: string, speedMs = 28) {
-  const [displayed, setDisplayed] = useState('');
-  const [done, setDone] = useState(false);
+function AccentTypewriter({
+  parts,
+  onDone,
+}: {
+  parts: HeadlinePart[];
+  onDone?: () => void;
+}) {
+  const fullText = useMemo(() => parts.map((p) => p.text).join(''), [parts]);
+  const [count, setCount] = useState(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const notifiedRef = useRef(false);
 
   const finishNow = useCallback(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    setDisplayed(text);
-    setDone(true);
-  }, [text]);
+    setCount(fullText.length);
+  }, [fullText]);
 
   useEffect(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    notifiedRef.current = false;
 
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
-      setDisplayed(text);
-      setDone(true);
+      setCount(fullText.length);
       return;
     }
 
-    setDisplayed('');
-    setDone(false);
+    setCount(0);
     let idx = 0;
 
     const tick = () => {
       idx += 1;
-      setDisplayed(text.slice(0, idx));
-      if (idx >= text.length) {
-        setDone(true);
+      setCount(idx);
+      if (idx >= fullText.length) {
         timerRef.current = null;
         return;
       }
-      const ch = text[idx - 1];
-      const pause = ch === ',' || ch === '.' || ch === '?' || ch === '—' ? 95 : 0;
-      timerRef.current = setTimeout(tick, speedMs + pause);
+      timerRef.current = setTimeout(tick, 18);
     };
 
-    timerRef.current = setTimeout(tick, 140);
-
+    timerRef.current = setTimeout(tick, 60);
     return () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
       }
     };
-  }, [text, speedMs]);
-
-  return { displayed, done, finishNow };
-}
-
-function TypeHeadline({
-  text,
-  large = false,
-  onDone,
-}: {
-  text: string;
-  large?: boolean;
-  onDone?: () => void;
-}) {
-  const { displayed, done, finishNow } = useTypewriter(text, large ? 32 : 24);
-  const notifiedRef = useRef(false);
+  }, [fullText]);
 
   useEffect(() => {
-    notifiedRef.current = false;
-  }, [text]);
-
-  useEffect(() => {
-    if (done && !notifiedRef.current) {
+    if (count >= fullText.length && fullText.length > 0 && !notifiedRef.current) {
       notifiedRef.current = true;
       onDone?.();
     }
-  }, [done, onDone]);
+  }, [count, fullText, onDone]);
+
+  // Render typed slice preserving accent highlights
+  let remaining = count;
+  const rendered = parts.map((part, idx) => {
+    if (remaining <= 0) return null;
+    const slice = part.text.slice(0, remaining);
+    remaining -= slice.length;
+    return (
+      <span
+        key={idx}
+        className={part.accent ? 'text-accent-600 dark:text-accent-400' : undefined}
+      >
+        {slice}
+      </span>
+    );
+  });
+
+  const isDone = count >= fullText.length;
 
   return (
     <h2
       id="onboarding-title"
       onClick={finishNow}
-      title={done ? undefined : 'Click to finish typing'}
-      className={`${
-        large ? 'text-4xl sm:text-6xl' : 'text-3xl sm:text-5xl'
-      } font-bold tracking-tight leading-[1.1] text-neutral-950 dark:text-white cursor-default min-h-[1.15em]`}
+      title={isDone ? undefined : 'Click to finish typing'}
+      className="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.12] text-neutral-950 dark:text-white cursor-default min-h-[1.2em]"
     >
-      <span>{displayed}</span>
+      {rendered}
       <span className="cs-caret" aria-hidden="true" />
     </h2>
   );
@@ -212,7 +238,7 @@ export default function OnboardingModal({
   onComplete,
   onChooseSimilar,
 }: OnboardingModalProps) {
-  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [revealed, setRevealed] = useState(false);
   const [closing, setClosing] = useState(false);
   const [experience, setExperience] = useState<ExperienceLevel>('new');
@@ -221,18 +247,21 @@ export default function OnboardingModal({
   const [length, setLength] = useState<LengthChoice>('any');
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const graceExit = useCallback((fn: () => void) => {
-    if (closing) return;
-    setClosing(true);
-    exitTimerRef.current = setTimeout(() => {
-      setClosing(false);
-      fn();
-    }, 280);
-  }, [closing]);
+  const graceExit = useCallback(
+    (fn: () => void) => {
+      if (closing) return;
+      setClosing(true);
+      exitTimerRef.current = setTimeout(() => {
+        setClosing(false);
+        fn();
+      }, 240);
+    },
+    [closing]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
-    setStep(0);
+    setStep(1);
     setRevealed(false);
     setClosing(false);
     const prevOverflow = document.body.style.overflow;
@@ -241,10 +270,6 @@ export default function OnboardingModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         graceExit(onClose);
-      } else if (e.key === 'Enter' && step === 0) {
-        e.preventDefault();
-        setRevealed(false);
-        setStep(1);
       }
     };
     document.addEventListener('keydown', onKey);
@@ -253,11 +278,11 @@ export default function OnboardingModal({
       document.body.style.overflow = prevOverflow;
       if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     };
-  }, [isOpen, onClose, graceExit, step]);
+  }, [isOpen, onClose, graceExit]);
 
   if (!isOpen) return null;
 
-  const goTo = (next: 0 | 1 | 2 | 3 | 4) => {
+  const goTo = (next: 1 | 2 | 3 | 4) => {
     setRevealed(false);
     setStep(next);
   };
@@ -305,122 +330,64 @@ export default function OnboardingModal({
   };
 
   const stepSubtext: Record<ExperienceLevel, string> = {
-    new: "No jargon, no overwhelm — we'll start you with universally loved stories that hook fast.",
-    casual: "Pick a mood or two and we'll surface the exact kind of story you didn't know you wanted next.",
-    veteran: 'Dial in your vibe and pacing, or jump right in to match a favorite title you already love.',
+    new: "No overwhelm — we'll start with universally loved stories that are easy to get into.",
+    casual: 'Pick a mood or two and we will find great next reads for you.',
+    veteran: 'Dial in your preferences, or jump straight to matching a title you love.',
   };
 
   const progressPct = (step / 4) * 100;
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col bg-[#fafafa] dark:bg-[#070709] transition-all duration-300 ease-out overflow-y-auto ${
-        closing ? 'opacity-0 scale-[0.985]' : 'opacity-100 scale-100'
+      className={`fixed inset-0 z-50 flex flex-col bg-[#fafafa] dark:bg-[#09090b] transition-opacity duration-200 overflow-y-auto ${
+        closing ? 'opacity-0' : 'opacity-100'
       }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
     >
-      {/* Subtle breathing ambient golden glow */}
-      <div className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
-        <div className="w-[720px] h-[720px] sm:w-[920px] sm:h-[920px] rounded-full cs-ambient-orb" />
-      </div>
-
       {/* Ultra-thin top progress hairline */}
-      <div className="relative z-10 w-full h-[2px] bg-neutral-200/70 dark:bg-white/10 flex-shrink-0">
+      <div className="w-full h-[2px] bg-neutral-200 dark:bg-neutral-800 flex-shrink-0">
         <div
-          className="h-full bg-accent-400 transition-all duration-500 ease-out"
+          className="h-full bg-accent-400 transition-all duration-300 ease-out"
           style={{ width: `${progressPct}%` }}
         />
       </div>
 
-      {/* Minimal top header */}
-      <div className="relative z-10 w-full max-w-5xl mx-auto px-6 sm:px-10 py-6 flex items-center justify-between flex-shrink-0">
+      {/* Minimal flat top bar */}
+      <div className="w-full max-w-5xl mx-auto px-6 sm:px-10 py-6 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-neutral-900 border border-neutral-800 p-1 overflow-hidden shadow-sm">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-900 border border-neutral-800 p-1 overflow-hidden">
             <Image src="/logo.png" alt="ComicSurge" width={32} height={32} className="w-full h-full object-contain" />
           </span>
-          <span className="text-sm font-semibold tracking-tight text-neutral-600 dark:text-neutral-400">
-            ComicSurge
+          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+            {step} / 4
           </span>
         </div>
 
         <button
           type="button"
           onClick={() => graceExit(onClose)}
-          className="px-3.5 py-1.5 rounded-full text-xs font-medium text-neutral-500 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-white/10 transition-colors"
+          className="px-3.5 py-1.5 rounded-full text-xs font-medium text-neutral-500 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white transition-colors"
         >
           Skip
         </button>
       </div>
 
-      {/* Centered full-screen stage */}
-      <div className="relative z-10 flex-1 flex items-center justify-center px-6 sm:px-10 pb-16 pt-4">
+      {/* Clean centered stage — no background glow */}
+      <div className="flex-1 flex items-center justify-center px-6 sm:px-10 pb-16 pt-2">
         <div className="w-full max-w-2xl mx-auto text-center">
-          {/* Step 0: Apple "Hello" Welcome */}
-          {step === 0 && (
-            <div className="space-y-8">
-              <div className="mx-auto w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-neutral-950 border border-white/10 p-3.5 shadow-2xl animate-fade-up">
-                <Image
-                  src="/logo.png"
-                  alt="ComicSurge logo"
-                  width={96}
-                  height={96}
-                  priority
-                  className="w-full h-full object-contain"
-                />
-              </div>
-
-              <div className="space-y-4">
-                <TypeHeadline
-                  text="Welcome to ComicSurge."
-                  large
-                  onDone={() => setRevealed(true)}
-                />
-                <p
-                  className={`text-base sm:text-xl text-neutral-500 dark:text-neutral-400 max-w-lg mx-auto leading-relaxed transition-opacity duration-500 ${
-                    revealed ? 'opacity-100 animate-fade-up' : 'opacity-0'
-                  }`}
-                >
-                  Over 115,000 manga, manhwa &amp; manhua — discovered by feeling.
-                </p>
-              </div>
-
-              <div
-                className={`flex flex-col items-center gap-4 pt-3 transition-opacity duration-500 ${
-                  revealed ? 'opacity-100 animate-fade-up' : 'opacity-0 pointer-events-none'
-                }`}
-                style={{ animationDelay: '120ms' }}
-              >
-                <button
-                  type="button"
-                  onClick={() => goTo(1)}
-                  className="px-9 py-4 rounded-full bg-accent-400 hover:bg-accent-300 text-neutral-950 font-semibold text-base tracking-tight shadow-lg shadow-accent-400/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
-                >
-                  Get Started
-                </button>
-                <button
-                  type="button"
-                  onClick={() => graceExit(onClose)}
-                  className="text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
-                >
-                  Skip to browse
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Step 1: Familiarity */}
+          {/* Step 1: Starts immediately on "Are you familiar with comics?" */}
           {step === 1 && (
-            <div className="space-y-10">
+            <div className="space-y-9">
               <div className="space-y-3">
-                <TypeHeadline
-                  text="Are you familiar with comics & manga?"
+                <AccentTypewriter
+                  parts={STEP_HEADLINES[1]}
                   onDone={() => setRevealed(true)}
                 />
                 <p
-                  className={`text-sm sm:text-base text-neutral-500 dark:text-neutral-400 transition-opacity duration-500 ${
-                    revealed ? 'opacity-100 animate-fade-up' : 'opacity-0'
+                  className={`text-sm sm:text-base text-neutral-500 dark:text-neutral-400 transition-opacity duration-300 ${
+                    revealed ? 'opacity-100' : 'opacity-0'
                   }`}
                 >
                   Choose where you&apos;re starting from.
@@ -428,7 +395,7 @@ export default function OnboardingModal({
               </div>
 
               {revealed && (
-                <div className="space-y-3.5 max-w-lg mx-auto text-left">
+                <div className="space-y-3 max-w-lg mx-auto text-left">
                   {EXPERIENCE_OPTIONS.map((opt, idx) => (
                     <button
                       key={opt.id}
@@ -437,11 +404,11 @@ export default function OnboardingModal({
                         setExperience(opt.id);
                         goTo(2);
                       }}
-                      style={{ animationDelay: `${idx * 80}ms` }}
-                      className="animate-fade-up w-full p-5 sm:p-6 rounded-2xl border border-neutral-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.08] hover:border-accent-400/80 backdrop-blur-md transition-all duration-200 flex items-center justify-between gap-4 group hover:-translate-y-0.5 hover:shadow-lg"
+                      style={{ animationDelay: `${idx * 50}ms` }}
+                      className="animate-fade-up w-full p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-accent-400 transition-colors flex items-center justify-between gap-4 group"
                     >
-                      <div className="space-y-1">
-                        <div className="font-semibold text-base sm:text-lg text-neutral-950 dark:text-white group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors">
+                      <div className="space-y-0.5">
+                        <div className="font-semibold text-base text-neutral-950 dark:text-white group-hover:text-accent-600 dark:group-hover:text-accent-400 transition-colors">
                           {opt.title}
                         </div>
                         <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -449,10 +416,10 @@ export default function OnboardingModal({
                         </p>
                       </div>
                       <svg
-                        className="w-5 h-5 flex-shrink-0 text-neutral-400 group-hover:text-accent-500 group-hover:translate-x-1 transition-all"
+                        className="w-4 h-4 flex-shrink-0 text-neutral-400 group-hover:text-accent-500 transition-colors"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="1.8"
+                        strokeWidth="2"
                         viewBox="0 0 24 24"
                       >
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -461,30 +428,20 @@ export default function OnboardingModal({
                   ))}
                 </div>
               )}
-
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => goTo(0)}
-                  className="text-xs font-medium text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
-                >
-                  ← Back
-                </button>
-              </div>
             </div>
           )}
 
-          {/* Step 2: Offer tailored recommendations */}
+          {/* Step 2: Offer tailored recommendation */}
           {step === 2 && (
-            <div className="space-y-10">
-              <div className="space-y-4">
-                <TypeHeadline
-                  text="Would you like one tailored to your preferences?"
+            <div className="space-y-9">
+              <div className="space-y-3">
+                <AccentTypewriter
+                  parts={STEP_HEADLINES[2]}
                   onDone={() => setRevealed(true)}
                 />
                 <p
-                  className={`text-sm sm:text-lg text-neutral-500 dark:text-neutral-400 max-w-lg mx-auto leading-relaxed transition-opacity duration-500 ${
-                    revealed ? 'opacity-100 animate-fade-up' : 'opacity-0'
+                  className={`text-sm sm:text-base text-neutral-500 dark:text-neutral-400 max-w-md mx-auto transition-opacity duration-300 ${
+                    revealed ? 'opacity-100' : 'opacity-0'
                   }`}
                 >
                   {stepSubtext[experience]}
@@ -492,11 +449,11 @@ export default function OnboardingModal({
               </div>
 
               {revealed && (
-                <div className="flex flex-col items-center gap-3.5 max-w-sm mx-auto animate-fade-up" style={{ animationDelay: '90ms' }}>
+                <div className="flex flex-col items-center gap-3 max-w-sm mx-auto animate-fade-up">
                   <button
                     type="button"
                     onClick={() => goTo(3)}
-                    className="w-full py-4 px-8 rounded-full bg-accent-400 hover:bg-accent-300 text-neutral-950 font-semibold text-base shadow-lg shadow-accent-400/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                    className="w-full py-3.5 px-7 rounded-full bg-accent-400 hover:bg-accent-300 text-neutral-950 font-semibold text-sm sm:text-base transition-colors"
                   >
                     Yes, tailor my picks
                   </button>
@@ -504,7 +461,7 @@ export default function OnboardingModal({
                     <button
                       type="button"
                       onClick={() => graceExit(onChooseSimilar)}
-                      className="w-full py-3.5 px-8 rounded-full border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/[0.05] hover:border-accent-400 text-neutral-900 dark:text-white font-medium text-sm backdrop-blur-md transition-colors"
+                      className="w-full py-3 px-7 rounded-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:border-accent-400 text-neutral-900 dark:text-white font-medium text-sm transition-colors"
                     >
                       Match a title I love
                     </button>
@@ -514,12 +471,12 @@ export default function OnboardingModal({
                     onClick={() => graceExit(onClose)}
                     className="pt-1 text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
                   >
-                    No thanks, let me explore
+                    No thanks, let me browse
                   </button>
                 </div>
               )}
 
-              <div className="pt-2">
+              <div>
                 <button
                   type="button"
                   onClick={() => goTo(1)}
@@ -533,15 +490,15 @@ export default function OnboardingModal({
 
           {/* Step 3: Vibe Picker */}
           {step === 3 && (
-            <div className="space-y-9">
-              <div className="space-y-3">
-                <TypeHeadline
-                  text="What kind of world pulls you in?"
+            <div className="space-y-8">
+              <div className="space-y-2.5">
+                <AccentTypewriter
+                  parts={STEP_HEADLINES[3]}
                   onDone={() => setRevealed(true)}
                 />
                 <p
-                  className={`text-sm sm:text-base text-neutral-500 dark:text-neutral-400 transition-opacity duration-500 ${
-                    revealed ? 'opacity-100 animate-fade-up' : 'opacity-0'
+                  className={`text-sm sm:text-base text-neutral-500 dark:text-neutral-400 transition-opacity duration-300 ${
+                    revealed ? 'opacity-100' : 'opacity-0'
                   }`}
                 >
                   Pick up to 3 vibes.
@@ -550,7 +507,7 @@ export default function OnboardingModal({
 
               {revealed && (
                 <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
                     {VIBE_OPTIONS.map((vibe, idx) => {
                       const active = selectedVibes.includes(vibe.id);
                       return (
@@ -558,28 +515,34 @@ export default function OnboardingModal({
                           key={vibe.id}
                           type="button"
                           onClick={() => toggleVibe(vibe.id)}
-                          style={{ animationDelay: `${idx * 55}ms` }}
-                          className={`animate-fade-up p-5 rounded-2xl border backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 ${
+                          style={{ animationDelay: `${idx * 35}ms` }}
+                          className={`animate-fade-up p-4 sm:p-5 rounded-2xl border transition-colors ${
                             active
-                              ? 'border-accent-400 bg-accent-400/15 dark:bg-accent-400/[0.14] ring-1 ring-accent-400/40 shadow-md shadow-accent-400/10'
-                              : 'border-neutral-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] hover:border-accent-400/60'
+                              ? 'border-accent-400 bg-accent-400/10'
+                              : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-accent-400/60'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-base text-neutral-950 dark:text-white">
+                            <span
+                              className={`font-semibold text-sm sm:text-base ${
+                                active
+                                  ? 'text-accent-700 dark:text-accent-400'
+                                  : 'text-neutral-950 dark:text-white'
+                              }`}
+                            >
                               {vibe.title}
                             </span>
                             <span
-                              className={`w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 text-[11px] font-bold transition-colors ${
+                              className={`w-4 h-4 rounded-full border flex items-center justify-center flex-shrink-0 text-[10px] font-bold ${
                                 active
                                   ? 'bg-accent-400 border-accent-400 text-neutral-950'
-                                  : 'border-neutral-300 dark:border-white/20'
+                                  : 'border-neutral-300 dark:border-neutral-700'
                               }`}
                             >
                               {active ? '✓' : ''}
                             </span>
                           </div>
-                          <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1.5">
+                          <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1">
                             {vibe.subtitle}
                           </p>
                         </button>
@@ -587,7 +550,7 @@ export default function OnboardingModal({
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between pt-3 max-w-2xl mx-auto">
+                  <div className="flex items-center justify-between pt-2">
                     <button
                       type="button"
                       onClick={() => goTo(2)}
@@ -598,7 +561,7 @@ export default function OnboardingModal({
                     <button
                       type="button"
                       onClick={() => goTo(4)}
-                      className="px-7 py-3.5 rounded-full bg-accent-400 hover:bg-accent-300 text-neutral-950 font-semibold text-sm shadow-lg shadow-accent-400/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                      className="px-7 py-3 rounded-full bg-accent-400 hover:bg-accent-300 text-neutral-950 font-semibold text-sm transition-colors"
                     >
                       {selectedVibes.length === 0 ? 'Skip & Continue →' : 'Continue →'}
                     </button>
@@ -608,31 +571,31 @@ export default function OnboardingModal({
             </div>
           )}
 
-          {/* Step 4: Reading Style & Pacing */}
+          {/* Step 4: Reading Style & Length */}
           {step === 4 && (
-            <div className="space-y-10">
-              <div className="space-y-3">
-                <TypeHeadline
-                  text="How do you like to read?"
+            <div className="space-y-9">
+              <div className="space-y-2.5">
+                <AccentTypewriter
+                  parts={STEP_HEADLINES[4]}
                   onDone={() => setRevealed(true)}
                 />
                 <p
-                  className={`text-sm sm:text-base text-neutral-500 dark:text-neutral-400 transition-opacity duration-500 ${
-                    revealed ? 'opacity-100 animate-fade-up' : 'opacity-0'
+                  className={`text-sm sm:text-base text-neutral-500 dark:text-neutral-400 transition-opacity duration-300 ${
+                    revealed ? 'opacity-100' : 'opacity-0'
                   }`}
                 >
-                  Last step — we&apos;ll curate your picks right away.
+                  Last step — we&apos;ll tailor your picks right away.
                 </p>
               </div>
 
               {revealed && (
                 <>
-                  <div className="space-y-7 max-w-lg mx-auto animate-fade-up" style={{ animationDelay: '70ms' }}>
-                    <div className="space-y-3">
-                      <div className="text-[11px] font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">
+                  <div className="space-y-6 max-w-lg mx-auto animate-fade-up">
+                    <div className="space-y-2.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">
                         Style
                       </div>
-                      <div className="flex flex-wrap justify-center gap-2.5">
+                      <div className="flex flex-wrap justify-center gap-2">
                         {ORIGIN_CHOICES.map((opt) => {
                           const active = origin === opt.value;
                           return (
@@ -640,10 +603,10 @@ export default function OnboardingModal({
                               key={opt.value}
                               type="button"
                               onClick={() => setOrigin(opt.value)}
-                              className={`px-5 py-2.5 rounded-full text-sm font-medium border backdrop-blur-md transition-all ${
+                              className={`px-5 py-2.5 rounded-full text-sm font-medium border transition-colors ${
                                 active
-                                  ? 'bg-neutral-950 text-accent-400 border-neutral-950 dark:bg-white dark:text-neutral-950 dark:border-white shadow-sm'
-                                  : 'bg-white/70 dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-white/10 hover:border-accent-400/70'
+                                  ? 'bg-neutral-950 text-accent-400 border-neutral-950 dark:bg-accent-400 dark:text-neutral-950 dark:border-accent-400'
+                                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-accent-400/60'
                               }`}
                             >
                               {opt.label}
@@ -653,11 +616,11 @@ export default function OnboardingModal({
                       </div>
                     </div>
 
-                    <div className="space-y-3">
-                      <div className="text-[11px] font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">
-                        Pacing
+                    <div className="space-y-2.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">
+                        Length
                       </div>
-                      <div className="flex flex-wrap justify-center gap-2.5">
+                      <div className="flex flex-wrap justify-center gap-2">
                         {LENGTH_CHOICES.map((opt) => {
                           const active = length === opt.value;
                           return (
@@ -665,10 +628,10 @@ export default function OnboardingModal({
                               key={opt.value}
                               type="button"
                               onClick={() => setLength(opt.value)}
-                              className={`px-5 py-2.5 rounded-full text-sm font-medium border backdrop-blur-md transition-all ${
+                              className={`px-5 py-2.5 rounded-full text-sm font-medium border transition-colors ${
                                 active
-                                  ? 'bg-neutral-950 text-accent-400 border-neutral-950 dark:bg-white dark:text-neutral-950 dark:border-white shadow-sm'
-                                  : 'bg-white/70 dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-white/10 hover:border-accent-400/70'
+                                  ? 'bg-neutral-950 text-accent-400 border-neutral-950 dark:bg-accent-400 dark:text-neutral-950 dark:border-accent-400'
+                                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-accent-400/60'
                               }`}
                             >
                               {opt.label}
@@ -679,13 +642,13 @@ export default function OnboardingModal({
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-center gap-4 pt-3 animate-fade-up" style={{ animationDelay: '150ms' }}>
+                  <div className="flex flex-col items-center gap-3.5 pt-2 animate-fade-up">
                     <button
                       type="button"
                       onClick={handleFinish}
-                      className="px-9 py-4 rounded-full bg-accent-400 hover:bg-accent-300 text-neutral-950 font-semibold text-base shadow-lg shadow-accent-400/25 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                      className="px-8 py-3.5 rounded-full bg-accent-400 hover:bg-accent-300 text-neutral-950 font-semibold text-sm sm:text-base transition-colors"
                     >
-                      Curate My Recommendations →
+                      Get My Recommendations →
                     </button>
                     <button
                       type="button"

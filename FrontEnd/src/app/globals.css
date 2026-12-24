@@ -42,18 +42,6 @@
     contain-intrinsic-size: 1px 320px;
   }
 
-  .cs-backdrop-glow {
-    background-image:
-      radial-gradient(ellipse 65% 38% at 50% -10%, rgba(244, 221, 26, 0.22), transparent 70%),
-      radial-gradient(ellipse 40% 30% at 88% 12%, rgba(212, 216, 90, 0.14), transparent 70%);
-  }
-
-  .dark .cs-backdrop-glow {
-    background-image:
-      radial-gradient(ellipse 65% 38% at 50% -10%, rgba(244, 221, 26, 0.13), transparent 70%),
-      radial-gradient(ellipse 40% 30% at 88% 12%, rgba(235, 241, 156, 0.08), transparent 70%);
-  }
-
   .skeleton {
     background: linear-gradient(90deg, rgba(161, 161, 170, 0.16) 25%, rgba(161, 161, 170, 0.30) 50%, rgba(161, 161, 170, 0.16) 75%);
     background-size: 200% 100%;
@@ -72,13 +60,13 @@
   }
 
   .animate-fade-up {
-    animation: cs-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: cs-fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   @keyframes cs-fade-up {
     from {
       opacity: 0;
-      transform: translateY(14px);
+      transform: translateY(10px);
     }
     to {
       opacity: 1;
@@ -88,9 +76,9 @@
 
   .cs-caret {
     display: inline-block;
-    width: 3px;
+    width: 2px;
     height: 0.9em;
-    margin-left: 4px;
+    margin-left: 3px;
     vertical-align: -0.08em;
     border-radius: 9999px;
     background-color: #f4dd1a;
@@ -100,16 +88,6 @@
   @keyframes cs-caret-blink {
     0%, 100% { opacity: 1; }
     50% { opacity: 0; }
-  }
-
-  .cs-ambient-orb {
-    background: radial-gradient(circle, rgba(244, 221, 26, 0.16) 0%, rgba(244, 221, 26, 0.05) 38%, transparent 70%);
-    animation: cs-ambient-breathe 8s ease-in-out infinite alternate;
-  }
-
-  @keyframes cs-ambient-breathe {
-    from { opacity: 0.65; }
-    to { opacity: 1; }
   }
 }
 

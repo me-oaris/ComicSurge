@@ -77,6 +77,7 @@ interface MangaAutocompleteProps {
   value: string;
   onChange: (value: string) => void;
   onSelect: (suggestion: MangaSuggestion) => void;
+  onFocus?: () => void;
   placeholder?: string;
   suggestions: MangaSuggestion[];
   loading: boolean;
@@ -89,6 +90,7 @@ export default function MangaAutocomplete({
   value,
   onChange,
   onSelect,
+  onFocus,
   placeholder = 'Search for manga...',
   suggestions,
   loading,
@@ -164,6 +166,7 @@ export default function MangaAutocomplete({
           setShowSuggestions(next.trim().length > 0);
         }}
         onFocus={() => {
+          onFocus?.();
           if (value.trim().length > 0 && suggestions.length > 0) {
             setShowSuggestions(true);
           }

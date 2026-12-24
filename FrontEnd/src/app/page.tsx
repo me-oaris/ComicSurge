@@ -114,10 +114,12 @@ function ComicSurgeApp() {
   const [selectedComic, setSelectedComic] = useState<Comic | null>(null);
   const [showModal, setShowModal] = useState(false);
 
-  // Onboarding & landing filters state
+  // Onboarding & search focus state
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [showLandingFilters, setShowLandingFilters] = useState(false);
+  const [searchActive, setSearchActive] = useState(false);
   const [tailoredLabel, setTailoredLabel] = useState<string | null>(null);
+  const searchAreaRef = useRef<HTMLElement>(null);
+  const searchTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const {
     search: searchSuggestions,
@@ -561,6 +563,40 @@ function ComicSurgeApp() {
 
   const showDiscover = mode === 'search' && !hasSearched && !loading;
 
+  const hasActiveFilters =
+    filters.genres.length > 0 ||
+    filters.excludeGenres.length > 0 ||
+    filters.statuses.length > 0 ||
+    filters.origin !== 'All' ||
+    filters.minAnilistScore !== null ||
+    filters.maxChapters !== null ||
+    filters.minChapters !== null ||
+    filters.sort !== 'relevance' ||
+    filters.showAdult;
+
+  const showControls = searchActive || hasSearched || mode !== 'search' || hasActiveFilters;
+
+  // Collapse controls when clicking outside search area on clean landing
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (searchAreaRef.current && !searchAreaRef.current.contains(e.target as Node)) {
+        if (!query.trim() && !hasSearched) {
+          setSearchActive(false);
+        }
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [query, hasSearched]);
+
+  // Auto-resize search textarea so text is always completely visible
+  useEffect(() => {
+    const el = searchTextareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [query, mode]);
+
   // Auto-open onboarding once for first-time visitors (unless they landed on a shared search/mode URL)
   useEffect(() => {
     const hasUrlIntent =
@@ -570,9 +606,9 @@ function ComicSurgeApp() {
       Boolean(searchParams.get('id'));
     if (hasUrlIntent) return;
     try {
-      const done = localStorage.getItem('comicsurge-onboarded-v2');
+      const done = localStorage.getItem('comicsurge-onboarded-v3');
       if (!done) {
-        const timer = setTimeout(() => setShowOnboarding(true), 350);
+        const timer = setTimeout(() => setShowOnboarding(true), 250);
         return () => clearTimeout(timer);
       }
     } catch {
@@ -582,7 +618,7 @@ function ComicSurgeApp() {
 
   const markOnboarded = useCallback(() => {
     try {
-      localStorage.setItem('comicsurge-onboarded-v2', '1');
+      localStorage.setItem('comicsurge-onboarded-v3', '1');
     } catch {
       // Ignore storage errors
     }
@@ -618,7 +654,7 @@ function ComicSurgeApp() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen cs-backdrop-glow">
+      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">
         <Header
           mode={mode}
           onModeChange={(nextMode) => {
@@ -627,7 +663,7 @@ function ComicSurgeApp() {
           }}
           onLogoClick={() => {
             setTailoredLabel(null);
-            setShowLandingFilters(false);
+            setSearchActive(false);
             handleLogoClick();
           }}
           onOpenOnboarding={() => setShowOnboarding(true)}
@@ -642,14 +678,17 @@ function ComicSurgeApp() {
         <main className="max-w-6xl mx-auto px-5 sm:px-8 py-10 sm:py-14 space-y-14">
           {/* Hero + Controls */}
           {mode !== 'library' && (
-            <section className={showDiscover ? 'max-w-2xl mx-auto space-y-6 py-4 sm:py-8' : 'max-w-4xl mx-auto space-y-6'}>
+            <section
+              ref={searchAreaRef}
+              className={showDiscover ? 'max-w-3xl mx-auto space-y-5 py-4 sm:py-8' : 'max-w-4xl mx-auto space-y-5'}
+            >
               {showDiscover && (
                 <div className="text-center space-y-3">
                   <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-neutral-900 dark:text-white leading-[1.1]">
                     Find your next{' '}
-                    <span className="text-accent-700 dark:text-accent-400">obsession</span>
+                    <span className="text-accent-600 dark:text-accent-400">obsession</span>
                   </h1>
-                  <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 max-w-lg mx-auto leading-relaxed">
+                  <p className="text-sm sm:text-base text-neutral-500 dark:text-neutral-400 max-w-lg mx-auto leading-relaxed">
                     Search 115,000+ manga, manhwa &amp; manhua by vibe, favorite title, or mood.
                   </p>
                 </div>
@@ -663,18 +702,29 @@ function ComicSurgeApp() {
                   }}
                   className="space-y-4"
                 >
-                  <div className="relative">
+                  <div className="relative flex items-center">
                     {mode === 'search' ? (
-                      <input
-                        type="text"
+                      <textarea
+                        ref={searchTextareaRef}
+                        rows={1}
                         value={query}
+                        onFocus={() => setSearchActive(true)}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Describe a vibe (e.g., 'dark fantasy revenge', 'cozy cafe romance')..."
-                        className="w-full px-6 py-4 pr-16 text-base sm:text-lg bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700/90 rounded-2xl focus:outline-none focus:ring-2 focus:ring-accent-400 focus:border-transparent shadow-sm transition-all text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-400"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            setTailoredLabel(null);
+                            syncUrl('search', query, similarTitle, similarId, filters);
+                            executeSearch(query, filters, 0, false);
+                          }
+                        }}
+                        placeholder="Describe a vibe, genre, or story..."
+                        className="w-full px-5 py-4 pr-16 text-base bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 rounded-2xl focus:outline-none focus:ring-2 focus:ring-accent-400 focus:border-transparent transition-all text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-400 resize-none overflow-hidden leading-snug"
                       />
                     ) : (
                       <MangaAutocomplete
                         value={similarTitle}
+                        onFocus={() => setSearchActive(true)}
                         onChange={(val) => {
                           setSimilarTitle(val);
                           setSimilarId(null);
@@ -688,7 +738,7 @@ function ComicSurgeApp() {
                           syncUrl('similar', query, suggestion.title, suggestion.id, filters);
                           executeSimilar(suggestion.id, suggestion.title, filters, 0, false);
                         }}
-                        placeholder="Type a manga title (e.g., 'Berserk', 'Solo Leveling', 'Monster')..."
+                        placeholder="Enter a manga title (e.g., Berserk)..."
                         suggestions={suggestions}
                         loading={suggestionsLoading}
                       />
@@ -697,7 +747,7 @@ function ComicSurgeApp() {
                       type="submit"
                       disabled={loading}
                       aria-label={mode === 'search' ? 'Search manga' : 'Find similar manga'}
-                      className="absolute right-2 top-2 bottom-2 px-4 sm:px-5 rounded-xl bg-accent-400 hover:bg-accent-300 disabled:bg-neutral-300 dark:disabled:bg-neutral-700 text-neutral-950 font-bold transition-colors flex items-center justify-center shadow-sm"
+                      className="absolute right-2 top-2 h-[42px] px-4 sm:px-5 rounded-xl bg-accent-400 hover:bg-accent-300 disabled:bg-neutral-300 dark:disabled:bg-neutral-700 text-neutral-950 font-bold transition-colors flex items-center justify-center"
                     >
                       {loading ? (
                         <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
@@ -712,34 +762,11 @@ function ComicSurgeApp() {
                     </button>
                   </div>
 
-                  {/* Clean subtle landing helper row */}
-                  {showDiscover && (
-                    <div className="flex flex-wrap items-center justify-center gap-3 text-xs pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setShowOnboarding(true)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-accent-400/15 hover:bg-accent-400/25 text-neutral-900 dark:text-accent-300 border border-accent-600/25 dark:border-accent-400/30 font-semibold transition-colors"
-                      >
-                        Not sure where to start? Take the Taste Quiz →
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowLandingFilters((prev) => !prev)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white border border-transparent hover:border-neutral-200 dark:hover:border-neutral-800 transition-colors"
-                      >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18l-7 8v6l-4 2v-8L3 4z" />
-                        </svg>
-                        {showLandingFilters ? 'Hide filters' : 'Filters'}
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Recent searches (subtle, max 4 on landing) */}
-                  {mode === 'search' && recentSearches.length > 0 && (
-                    <div className={`flex items-center gap-2 overflow-x-auto hide-scrollbar text-xs ${showDiscover ? 'justify-center' : ''}`}>
+                  {/* Recent searches — only visible when search bar is active */}
+                  {mode === 'search' && showControls && recentSearches.length > 0 && (
+                    <div className={`animate-fade-up flex items-center gap-2 overflow-x-auto hide-scrollbar text-xs ${showDiscover ? 'justify-center' : ''}`}>
                       <span className="text-neutral-400 dark:text-neutral-500 flex-shrink-0">Recent:</span>
-                      {recentSearches.slice(0, showDiscover ? 4 : 6).map((item) => (
+                      {recentSearches.slice(0, 5).map((item) => (
                         <button
                           key={item}
                           type="button"
@@ -749,7 +776,7 @@ function ComicSurgeApp() {
                             syncUrl('search', item, similarTitle, similarId, filters);
                             executeSearch(item, filters, 0, false);
                           }}
-                          className="max-w-[180px] truncate px-2.5 py-1 rounded-full bg-white/80 dark:bg-neutral-900/80 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-accent-400 whitespace-nowrap transition-colors"
+                          className="max-w-[200px] truncate px-2.5 py-1 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-accent-400 whitespace-nowrap transition-colors"
                         >
                           {item}
                         </button>
@@ -826,13 +853,15 @@ function ComicSurgeApp() {
                 />
               )}
 
-              {(!showDiscover || showLandingFilters) && (
-                <FilterBar
-                  filters={filters}
-                  availableGenres={filterOptions?.genres}
-                  onChange={handleFiltersChange}
-                  onReset={handleResetFilters}
-                />
+              {showControls && (
+                <div className="animate-fade-up">
+                  <FilterBar
+                    filters={filters}
+                    availableGenres={filterOptions?.genres}
+                    onChange={handleFiltersChange}
+                    onReset={handleResetFilters}
+                  />
+                </div>
               )}
             </section>
           )}
