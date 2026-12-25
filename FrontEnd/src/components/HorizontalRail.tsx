@@ -24,6 +24,7 @@ export default function HorizontalRail({
   const resetDragTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const hasDraggedRef = useRef(false);
+  const shiftDownRef = useRef(false);
 
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -55,12 +56,21 @@ export default function HorizontalRail({
 
     const onScroll = () => updateEdges();
     const onResize = () => updateEdges();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') shiftDownRef.current = true;
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') shiftDownRef.current = false;
+    };
+    const onBlur = () => {
+      shiftDownRef.current = false;
+    };
 
     // Native non-passive wheel listener so Shift + Wheel can cleanly call preventDefault()
     // in Chromium/Brave. Normal vertical wheel (!shiftKey) NEVER calls preventDefault(),
     // so scrolling down the page is never trapped.
     const onWheel = (e: WheelEvent) => {
-      if (!e.shiftKey) {
+      if (!e.shiftKey && !shiftDownRef.current) {
         cancelAnimation();
         return;
       }
@@ -104,6 +114,9 @@ export default function HorizontalRail({
     el.addEventListener('scroll', onScroll, { passive: true });
     el.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('keydown', onKeyDown, { passive: true });
+    window.addEventListener('keyup', onKeyUp, { passive: true });
+    window.addEventListener('blur', onBlur);
 
     const ro = new ResizeObserver(() => updateEdges());
     ro.observe(el);
@@ -123,6 +136,9 @@ export default function HorizontalRail({
       el.removeEventListener('scroll', onScroll);
       el.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
       ro.disconnect();
     };
   }, [updateEdges, cancelAnimation, children]);

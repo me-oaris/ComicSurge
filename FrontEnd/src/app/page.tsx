@@ -1202,9 +1202,19 @@ export default function Home() {
   return (
     <Suspense
       fallback={
-        <div className="cs-main-shell min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 text-neutral-500">
-          Loading ComicSurge...
-        </div>
+        <main className="cs-main-shell min-h-screen bg-neutral-50 dark:bg-neutral-950 max-w-6xl mx-auto px-5 sm:px-8 py-16">
+          <section className="max-w-3xl mx-auto text-center space-y-3 py-8">
+            <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-neutral-900 dark:text-white leading-[1.1]">
+              ComicSurge — Find your next{' '}
+              <span className="text-accent-600 dark:text-accent-400">
+                manga, manhwa &amp; manhua
+              </span>
+            </h1>
+            <p className="text-sm sm:text-base text-neutral-500 dark:text-neutral-400 max-w-lg mx-auto leading-relaxed">
+              Search 115,000+ manga, manhwa, manhua, one-shots &amp; light novels by vibe, favorite title, or mood.
+            </p>
+          </section>
+        </main>
       }
     >
       <ComicSurgeApp />
