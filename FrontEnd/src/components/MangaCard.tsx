@@ -87,6 +87,7 @@ export default function MangaCard({
             src={imgSrc}
             alt={`Cover for ${comic.title}`}
             fill
+            draggable={false}
             loading="lazy"
             decoding="async"
             quality={80}

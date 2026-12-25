@@ -53,6 +53,7 @@ function RelatedCoverCard({
           src={src}
           alt={rel.title}
           fill
+          draggable={false}
           loading="lazy"
           decoding="async"
           quality={80}

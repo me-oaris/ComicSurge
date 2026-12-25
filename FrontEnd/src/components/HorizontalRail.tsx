@@ -20,6 +20,7 @@ export default function HorizontalRail({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const animFrameRef = useRef<number | null>(null);
+  const wheelTargetRef = useRef<number | null>(null);
   const resetDragTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const hasDraggedRef = useRef(false);
@@ -33,14 +34,15 @@ export default function HorizontalRail({
       cancelAnimationFrame(animFrameRef.current);
       animFrameRef.current = null;
     }
+    wheelTargetRef.current = null;
   }, []);
 
   const updateEdges = useCallback(() => {
     const el = scrollerRef.current;
     if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    setCanScrollLeft(el.scrollLeft > 2);
-    setCanScrollRight(maxScroll - el.scrollLeft > 2);
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    setCanScrollLeft(el.scrollLeft > 6);
+    setCanScrollRight(maxScroll - el.scrollLeft > 6);
   }, []);
 
   useEffect(() => {
@@ -53,7 +55,54 @@ export default function HorizontalRail({
 
     const onScroll = () => updateEdges();
     const onResize = () => updateEdges();
+
+    // Native non-passive wheel listener so Shift + Wheel can cleanly call preventDefault()
+    // in Chromium/Brave. Normal vertical wheel (!shiftKey) NEVER calls preventDefault(),
+    // so scrolling down the page is never trapped.
+    const onWheel = (e: WheelEvent) => {
+      if (!e.shiftKey) {
+        cancelAnimation();
+        return;
+      }
+
+      const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(rawDelta) < 0.5) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const scale =
+        e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? Math.round(el.clientWidth * 0.8) : 1;
+      const deltaPx = rawDelta * scale;
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      const base = wheelTargetRef.current !== null ? wheelTargetRef.current : el.scrollLeft;
+      wheelTargetRef.current = Math.max(0, Math.min(maxScroll, base + deltaPx));
+
+      if (animFrameRef.current !== null) return;
+
+      const stepGlide = () => {
+        const target = wheelTargetRef.current;
+        if (target === null) {
+          animFrameRef.current = null;
+          return;
+        }
+        const diff = target - el.scrollLeft;
+        if (Math.abs(diff) <= 0.8) {
+          el.scrollLeft = target;
+          wheelTargetRef.current = null;
+          animFrameRef.current = null;
+          updateEdges();
+          return;
+        }
+        el.scrollLeft += diff * 0.22;
+        animFrameRef.current = requestAnimationFrame(stepGlide);
+      };
+
+      animFrameRef.current = requestAnimationFrame(stepGlide);
+    };
+
     el.addEventListener('scroll', onScroll, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('resize', onResize, { passive: true });
 
     const ro = new ResizeObserver(() => updateEdges());
@@ -72,6 +121,7 @@ export default function HorizontalRail({
         dragCleanupRef.current = null;
       }
       el.removeEventListener('scroll', onScroll);
+      el.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
       ro.disconnect();
     };
@@ -103,29 +153,18 @@ export default function HorizontalRail({
           animFrameRef.current = requestAnimationFrame(tick);
         } else {
           animFrameRef.current = null;
+          updateEdges();
         }
       };
 
       animFrameRef.current = requestAnimationFrame(tick);
     },
-    [cancelAnimation]
+    [cancelAnimation, updateEdges]
   );
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    cancelAnimation();
-    // Only translate Shift + vertical wheel to horizontal scroll.
-    // Normal vertical wheel NEVER calls preventDefault(), so page scroll is never trapped.
-    if (e.shiftKey && Math.abs(e.deltaY) > 0 && Math.abs(e.deltaX) === 0) {
-      const el = scrollerRef.current;
-      if (el) {
-        e.preventDefault();
-        el.scrollLeft += e.deltaY;
-      }
-    }
-  };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    if ((e.target as HTMLElement | null)?.closest('button')) return;
     const el = scrollerRef.current;
     if (!el) return;
 
@@ -213,13 +252,12 @@ export default function HorizontalRail({
       {/* Scroller — scrollbar completely hidden; vertical wheel & touch always scroll page naturally */}
       <div
         ref={scrollerRef}
-        onWheel={handleWheel}
         onTouchStart={cancelAnimation}
         onMouseDown={handleMouseDown}
         onClickCapture={handleClickCapture}
         onDragStart={(e) => e.preventDefault()}
         className={`overflow-x-auto overflow-y-hidden hide-scrollbar select-none py-3 ${
-          isDragging ? 'cursor-grabbing' : ''
+          isDragging ? 'cursor-grabbing [&_*]:!cursor-grabbing' : ''
         }`}
       >
         <div ref={trackRef} className={`flex w-max min-w-full ${className}`}>
